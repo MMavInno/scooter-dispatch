@@ -1,0 +1,5 @@
+.venv/
+.local-deps/
+__pycache__/
+*.py[cod]
+.streamlit/secrets.toml
