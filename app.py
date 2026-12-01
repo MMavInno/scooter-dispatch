@@ -50,6 +50,16 @@ def dashboard_markup() -> str:
     return f'<template id="city-basemap">{basemap}</template>{markup}'
 
 
+@st.cache_data
+def dashboard_assets() -> tuple[str, str, str]:
+    """Cache static frontend HTML, CSS, and JS across Streamlit reruns."""
+    return (
+        dashboard_markup(),
+        (FRONTEND / "style.css").read_text(encoding="utf-8"),
+        (FRONTEND / "replay.js").read_text(encoding="utf-8"),
+    )
+
+
 def remember_incident(scenario: Scenario) -> None:
     state = st.session_state.get(COMPONENT_KEY, {})
     event = state.get("road_event")
@@ -106,11 +116,12 @@ def main() -> None:
         mime="application/json",
         on_click="ignore",
     )
+    html, css, js = dashboard_assets()
     dashboard = st.components.v2.component(
         "scooter_dispatch",
-        html=dashboard_markup(),
-        css=(FRONTEND / "style.css").read_text(encoding="utf-8"),
-        js=(FRONTEND / "replay.js").read_text(encoding="utf-8"),
+        html=html,
+        css=css,
+        js=js,
     )
     dashboard(data=data, key=COMPONENT_KEY, on_road_event_change=lambda: remember_incident(scenario))
 
