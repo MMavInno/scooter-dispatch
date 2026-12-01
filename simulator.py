@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from statistics import mean
@@ -342,23 +342,77 @@ def benchmark_report(
     }
 
 
+def benchmark_summary(scenario: Scenario, runs: list[dict]) -> dict:
+    """Summarize repeated runs without including dispatch plans or road traces."""
+    strategies = {}
+    for strategy in STRATEGIES:
+        results = [run["strategies"][strategy] for run in runs]
+        makespans = [
+            result["makespan_minutes"] for result in results if result["makespan_minutes"] is not None
+        ]
+        readiness = []
+        for openings in zip(*(result["period_readiness"] for result in results), strict=True):
+            minute = openings[0]["minute"]
+            hour, minute_of_hour = divmod((scenario.start_minute + minute) % 1440, 60)
+            district_counts = Counter(
+                district for opening in openings for district in opening["deficits"]
+            )
+            readiness.append({
+                "period": openings[0]["period"],
+                "minute": minute,
+                "clock": f"{hour:02d}:{minute_of_hour:02d}",
+                "runs_on_target": sum(not opening["deficits"] for opening in openings),
+                "runs_with_shortfall_by_district": dict(sorted(district_counts.items())),
+            })
+        summary = {
+            "completed_runs": len(makespans),
+            "mean_distance_km": round(mean(result["distance_km"] for result in results), 3),
+            "mean_completed_makespan_minutes": round(mean(makespans), 2) if makespans else None,
+            "opening_readiness": readiness,
+        }
+        if scenario.demand:
+            service_rates = [
+                result["served"] / (result["served"] + result["missed"])
+                for result in results if result["served"] + result["missed"]
+            ]
+            summary["mean_service_rate"] = round(mean(service_rates), 4) if service_rates else None
+        strategies[strategy] = summary
+    return {
+        "scenario": scenario.name,
+        "start_minute": scenario.start_minute,
+        "run_count": len(runs),
+        "strategies": strategies,
+        "runs": runs,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare routing strategies on the same benchmark.")
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--scenario", type=Path, help="Path to a scenario JSON file")
     inputs.add_argument("--suite", action="store_true", help="Run the easy, medium and hard inputs")
+    inputs.add_argument("--all-scenarios", action="store_true", help="Run the benchmark suite and workday")
     parser.add_argument("--seed", type=int, help="First random seed")
     parser.add_argument("--runs", type=int, default=1, help="Number of consecutive seeds to run")
     parser.add_argument("--output", type=Path, help="Write allocations, metrics and route sheets to JSON")
+    parser.add_argument("--summary", type=Path, help="Write per-seed and aggregate metrics to JSON")
     arguments = parser.parse_args()
     if arguments.runs < 1:
         parser.error("--runs must be at least 1")
-    paths = [DATA / f"{name}.json" for name in BENCHMARKS] if arguments.suite else [arguments.scenario]
+    if arguments.output and arguments.summary and arguments.output.resolve() == arguments.summary.resolve():
+        parser.error("--output and --summary need different paths")
+    paths = [arguments.scenario]
+    if arguments.suite or arguments.all_scenarios:
+        paths = [DATA / f"{name}.json" for name in BENCHMARKS]
+    if arguments.all_scenarios:
+        paths.append(DATA / "workday.json")
     reports = []
+    summaries = []
     for path in paths:
         scenario = load_scenario(path)
         first_seed = scenario.seed if arguments.seed is None else arguments.seed
         totals = {strategy: [] for strategy in STRATEGIES}
+        summary_runs = []
         for seed in range(first_seed, first_seed + arguments.runs):
             runs = compare_strategies(scenario, seed)
             print(f"{scenario.name} (seed {seed})")
@@ -375,6 +429,13 @@ def main() -> None:
                     print(f"            Opening stock shortfalls: {summary}")
             if arguments.output:
                 reports.append(benchmark_report(scenario, seed, runs))
+            if arguments.summary:
+                summary_runs.append({
+                    "seed": seed,
+                    "strategies": {strategy: run.results() for strategy, run in runs.items()},
+                })
+        if arguments.summary:
+            summaries.append(benchmark_summary(scenario, summary_runs))
         if arguments.runs > 1:
             print(f"{scenario.name}: average over {arguments.runs} runs")
             for strategy, snapshots in totals.items():
@@ -383,6 +444,8 @@ def main() -> None:
                 print(f"  {strategy:9} {service}{distance:.2f} km")
     if arguments.output:
         arguments.output.write_text(json.dumps(reports, indent=2) + "\n", encoding="utf-8")
+    if arguments.summary:
+        arguments.summary.write_text(json.dumps(summaries, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
