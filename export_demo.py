@@ -3,7 +3,9 @@
 import json
 from pathlib import Path
 
-from app import FRONTEND, SCENARIO_FILES, dashboard_data, dashboard_markup
+from app import (
+    CLOSURE_SCENARIO, FRONTEND, SCENARIO_FILES, closure_demo, dashboard_data, dashboard_markup, dashboard_script,
+)
 from scenario import DATA, load_scenario
 from simulator import compare_strategies
 
@@ -14,11 +16,15 @@ OUTPUT = Path(__file__).with_name("docs") / "index.html"
 def main() -> None:
     markup = dashboard_markup()
     css = (FRONTEND / "style.css").read_text(encoding="utf-8")
-    script = (FRONTEND / "replay.js").read_text(encoding="utf-8")
+    script = dashboard_script()
     replays = {}
     for label, name in SCENARIO_FILES.items():
         scenario = load_scenario(DATA / f"{name}.json")
-        replays[label] = dashboard_data(scenario, compare_strategies(scenario, scenario.seed))
+        simulations = compare_strategies(scenario, scenario.seed)
+        replay = dashboard_data(scenario, simulations)
+        if label == CLOSURE_SCENARIO:
+            replay["closureDemo"] = closure_demo(scenario, simulations["annealing"])
+        replays[label] = replay
     data = json.dumps(replays, separators=(",", ":"))
     data = data.replace("<", "\\u003c")
     html = f"""<!doctype html>
@@ -29,35 +35,38 @@ def main() -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scooter Dispatch</title>
 <style>
-body {{ margin: 0; background: #eef3f6; }}
-.replay-container {{ max-width: 1440px; margin: auto; padding: clamp(16px, 3vw, 40px); }}
-.replay-picker {{ display: flex; align-items: center; gap: .55rem; margin-bottom: .85rem; }}
-.replay-picker label {{ font-size: .86rem; font-weight: 650; }}
+body {{ margin: 0; background: #0a0f16; color-scheme: dark; }}
+.replay-container {{ max-width: 1680px; margin: auto; padding: 14px clamp(12px, 2vw, 32px) 28px; }}
 {css}
 </style>
 </head>
 <body>
-<div class="replay-container dashboard">
-    <div class="replay-picker">
-        <label for="scenario-choice">Recorded scenario</label>
-        <select id="scenario-choice"></select>
-    </div>
-    <div id="replay">{markup}</div>
-</div>
+<div class="replay-container" id="replay">{markup}</div>
 <script type="module">
 {script}
 const replays = {data};
 const picker = document.querySelector("#scenario-choice");
+picker.parentElement.hidden = false;
 for (const name of Object.keys(replays)) {{
     const option = document.createElement("option");
     option.textContent = name;
     picker.append(option);
 }}
 const parentElement = document.querySelector("#replay");
-function selectReplay() {{
-    renderDashboard({{parentElement, data: replays[picker.value]}});
+const closureScenario = {json.dumps(CLOSURE_SCENARIO)};
+const demo = replays[closureScenario].closureDemo;
+function selectReplay(position) {{
+    const data = {{...replays[picker.value], position, closureAvailable: Boolean(demo)}};
+    renderDashboard({{parentElement, data, setTriggerValue: openClosure}});
 }}
-picker.addEventListener("change", selectReplay);
+
+function openClosure(event) {{
+    if (event !== "closure_demo" || !demo) return;
+    picker.value = closureScenario;
+    selectReplay({{minute: demo.minute, truck: demo.truck, play: true}});
+}}
+
+picker.addEventListener("change", () => selectReplay());
 selectReplay();
 </script>
 </body>
