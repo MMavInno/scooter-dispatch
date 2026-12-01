@@ -26,6 +26,8 @@ class Stop:
     action: str
     quantity: int
     path: RoadPath
+    departure: int
+    arrival: int
 
 
 @dataclass(frozen=True)
@@ -106,9 +108,17 @@ def schedule_transfers(
             continue
 
         delivery_at, _, truck_id, pickup_at, pickup_path = min(candidates)
-        stops.append(Stop(truck_id, transfer.origin, pickup_at, "pickup", transfer.quantity, pickup_path))
         stops.append(
-            Stop(truck_id, transfer.destination, delivery_at, "delivery", transfer.quantity, delivery_path)
+            Stop(
+                truck_id, transfer.origin, pickup_at, "pickup", transfer.quantity, pickup_path,
+                departure=ready_at[truck_id], arrival=pickup_at - scenario.service_minutes,
+            )
+        )
+        stops.append(
+            Stop(
+                truck_id, transfer.destination, delivery_at, "delivery", transfer.quantity, delivery_path,
+                departure=pickup_at, arrival=delivery_at - scenario.service_minutes,
+            )
         )
         positions[truck_id] = transfer.destination
         ready_at[truck_id] = delivery_at

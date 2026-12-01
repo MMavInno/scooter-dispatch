@@ -1,3 +1,4 @@
+import math
 import unittest
 
 from planner import build_plan
@@ -33,6 +34,8 @@ class SimulationTests(unittest.TestCase):
         for stop in sorted(improved.stops, key=lambda stop: stop.minute):
             cargo[stop.truck] += stop.quantity if stop.action == "pickup" else -stop.quantity
             self.assertIn(cargo[stop.truck], range(capacities[stop.truck] + 1))
+            self.assertEqual(stop.arrival - stop.departure, math.ceil(stop.path.distance * (60 / scenario.truck_speed)))
+            self.assertEqual(stop.minute - stop.arrival, scenario.service_minutes)
             self.assertLessEqual(stop.minute, scenario.planning_interval)
         self.assertEqual(sum(cargo.values()), 0)
 

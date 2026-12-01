@@ -6,14 +6,14 @@
   "service_minutes": 2,
   "seed": 26,
   "districts": [
-    {"id": "depot", "name": "Сервисная база", "x": -2, "y": -3, "scooters": 0, "reserve": 0},
-    {"id": "north", "name": "Северный жилой", "x": -3, "y": 3, "scooters": 6, "reserve": 3},
-    {"id": "west", "name": "Западный жилой", "x": -5, "y": 0, "scooters": 8, "reserve": 3},
-    {"id": "station", "name": "Вокзал", "x": 0, "y": 2, "scooters": 11, "reserve": 4},
-    {"id": "office", "name": "Деловой центр", "x": 3, "y": 3, "scooters": 5, "reserve": 3},
-    {"id": "mall", "name": "Торговый центр", "x": 4, "y": 0, "scooters": 12, "reserve": 3},
-    {"id": "park", "name": "Парк", "x": 0, "y": -2, "scooters": 27, "reserve": 4},
-    {"id": "leisure", "name": "Район ресторанов", "x": 3, "y": -3, "scooters": 16, "reserve": 3}
+    {"id": "depot", "name": "Service Depot", "x": -2, "y": -3, "scooters": 0, "reserve": 0},
+    {"id": "north", "name": "North Housing", "x": -3, "y": 3, "scooters": 6, "reserve": 3},
+    {"id": "west", "name": "West Housing", "x": -5, "y": 0, "scooters": 8, "reserve": 3},
+    {"id": "station", "name": "Rail Station", "x": 0, "y": 2, "scooters": 11, "reserve": 4},
+    {"id": "office", "name": "Business Center", "x": 3, "y": 3, "scooters": 5, "reserve": 3},
+    {"id": "mall", "name": "Shopping Center", "x": 4, "y": 0, "scooters": 12, "reserve": 3},
+    {"id": "park", "name": "Central Park", "x": 0, "y": -2, "scooters": 27, "reserve": 4},
+    {"id": "leisure", "name": "Dining District", "x": 3, "y": -3, "scooters": 16, "reserve": 3}
   ],
   "roads": [
     ["depot", "west"], ["depot", "park"], ["west", "north"], ["west", "station"],

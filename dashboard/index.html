@@ -1,0 +1,104 @@
+<main class="dashboard">
+    <header class="page-header">
+        <div>
+            <h1>Scooter Dispatch</h1>
+            <p id="scenario-period"></p>
+        </div>
+        <nav class="view-switch" aria-label="Dashboard view">
+            <button type="button" id="dispatch-button" aria-pressed="true" aria-controls="dispatch-view">Dispatch</button>
+            <button type="button" id="compare-button" aria-pressed="false" aria-controls="comparison-view">Compare planners</button>
+        </nav>
+    </header>
+
+    <section class="timeline surface" aria-label="Simulation playback">
+        <div class="timeline-clock">
+            <label for="timeline-input">Simulation time</label>
+            <output id="clock" for="timeline-input"></output>
+        </div>
+        <button type="button" id="play-button" class="primary-button">Play</button>
+        <div class="timeline-track">
+            <input id="timeline-input" type="range" min="0" value="0" step="0.05">
+            <div class="time-ticks" id="time-ticks" aria-hidden="true"></div>
+        </div>
+        <button type="button" id="reset-button" class="secondary-button">Reset</button>
+    </section>
+
+    <section id="dispatch-view" aria-label="Recommended dispatch plan">
+        <div class="dispatch-grid">
+            <section class="map-card surface" aria-labelledby="city-heading">
+                <header class="section-header">
+                    <div>
+                        <h2 id="city-heading">City map</h2>
+                        <p id="plan-period"></p>
+                    </div>
+                    <span class="map-count-label">Available / target</span>
+                </header>
+                <div class="map-host" id="dispatch-map"></div>
+                <div class="map-legend" aria-label="Map legend">
+                    <span><i class="legend-dot shortage"></i>Shortage</span>
+                    <span><i class="legend-dot target"></i>On target</span>
+                    <span><i class="legend-dot surplus"></i>Surplus</span>
+                    <span><i class="legend-line"></i>Planned route</span>
+                    <span><i class="legend-line active"></i>Driving now</span>
+                </div>
+                <dl class="stats dispatch-stats">
+                    <div><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
+                    <div><dt>Missed requests</dt><dd id="dispatch-missed"></dd></div>
+                    <div><dt>Scooters on trucks</dt><dd id="dispatch-cargo"></dd></div>
+                </dl>
+            </section>
+
+            <aside class="fleet-panel surface" aria-labelledby="fleet-heading">
+                <header class="section-header">
+                    <div>
+                        <h2 id="fleet-heading">Fleet &amp; deliveries</h2>
+                        <p>Recommended by Simulated Annealing</p>
+                    </div>
+                </header>
+                <div id="fleet"></div>
+            </aside>
+        </div>
+    </section>
+
+    <section id="comparison-view" aria-labelledby="comparison-heading" hidden>
+        <header class="comparison-header surface">
+            <h2 id="comparison-heading">One demand stream, two planners</h2>
+            <p id="comparison-context"></p>
+            <p id="comparison-outcome"></p>
+        </header>
+        <div class="comparison-grid">
+            <section class="comparison-card surface" aria-labelledby="greedy-heading">
+                <header class="section-header">
+                    <div><h3 id="greedy-heading">Greedy baseline</h3><p>Picks the truck that can finish each delivery first.</p></div>
+                </header>
+                <p class="comparison-totals" id="greedy-final"></p>
+                <div class="map-host" id="greedy-map"></div>
+                <dl class="stats" aria-label="Greedy results at the selected time">
+                    <div><dt>Served so far</dt><dd id="greedy-served"></dd></div>
+                    <div><dt>Missed so far</dt><dd id="greedy-missed"></dd></div>
+                    <div><dt>Distance so far</dt><dd id="greedy-distance"></dd></div>
+                </dl>
+            </section>
+            <section class="comparison-card surface" aria-labelledby="annealing-heading">
+                <header class="section-header">
+                    <div><h3 id="annealing-heading">Simulated Annealing</h3><p>Tests other delivery orders and keeps the best-scoring plan.</p></div>
+                </header>
+                <p class="comparison-totals" id="annealing-final"></p>
+                <div class="map-host" id="annealing-map"></div>
+                <dl class="stats" aria-label="Simulated Annealing results at the selected time">
+                    <div><dt>Served so far</dt><dd id="annealing-served"></dd></div>
+                    <div><dt>Missed so far</dt><dd id="annealing-missed"></dd></div>
+                    <div><dt>Distance so far</dt><dd id="annealing-distance"></dd></div>
+                </dl>
+            </section>
+        </div>
+        <div class="map-legend comparison-legend" aria-label="Map legend">
+            <span>Available / target</span>
+            <span><i class="legend-dot shortage"></i>Shortage</span>
+            <span><i class="legend-dot target"></i>On target</span>
+            <span><i class="legend-dot surplus"></i>Surplus</span>
+            <span><i class="legend-line"></i>Planned route</span>
+            <span><i class="legend-line active"></i>Driving now</span>
+        </div>
+    </section>
+</main>
