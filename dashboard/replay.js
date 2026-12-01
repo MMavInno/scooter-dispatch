@@ -1,14 +1,13 @@
-const TRUCK_COLORS = ["#6cdeee", "#ffcb78", "#e4adff", "#b8ec86"];
-const DISTRICT_COLORS = {shortage: "#ff9a9f", target: "#79deb9", surplus: "#b7caff"};
+const TRUCK_COLORS = ["#1764ab", "#ac4e18", "#8a509f", "#397848"];
 const DISTRICT_TYPES = {
-    housing: ["Residential area", "#b8c8ff", "M-9-1 0-8 9-1 M-6-3V8H6V-3 M-1 8V2H2V8"],
-    transit: ["Transit hub", "#82d8ea", "M-6 5V-5Q-6-8 0-8T6-5V5Z M-6 0H6 M-3 3H-2 M2 3H3 M-5 5-8 8 M5 5 8 8"],
-    business: ["Business district", "#bfc9df", "M-5 8V-8H5V8 M-8 8H8 M-2-5H2 M-2-1H2 M-2 3H2"],
-    shopping: ["Shopping district", "#e7b5ee", "M-8-3H8L7 8H-7Z M-3-3V-5A3 3 0 0 1 3-5V-3"],
-    park: ["Park", "#90deb0", "M0-9-7 0H-4L-8 5H8L4 0H7Z M0 5V9"],
-    dining: ["Dining district", "#f7bbab", "M-8-8V-2Q-5 1-2-2V-8 M-5-8V9 M5-8Q1-5 1 1H5 M5-8V9"],
-    depot: ["Service depot", "#e5d6a5", "M-8-1 0-8 8-1V8H-8Z M-5 8V0H5V8 M-5 3H5 M-5 5H5"],
-    district: ["District", "#abe0e0", "M-6-6H6V6H-6Z M-2-2H2V2H-2Z"],
+    housing: ["Residential area", "#3f6398", "M-9-1 0-8 9-1 M-6-3V8H6V-3 M-1 8V2H2V8"],
+    transit: ["Transit hub", "#176d7d", "M-6 5V-5Q-6-8 0-8T6-5V5Z M-6 0H6 M-3 3H-2 M2 3H3 M-5 5-8 8 M5 5 8 8"],
+    business: ["Business district", "#55677d", "M-5 8V-8H5V8 M-8 8H8 M-2-5H2 M-2-1H2 M-2 3H2"],
+    shopping: ["Shopping district", "#815188", "M-8-3H8L7 8H-7Z M-3-3V-5A3 3 0 0 1 3-5V-3"],
+    park: ["Park", "#356d4e", "M0-9-7 0H-4L-8 5H8L4 0H7Z M0 5V9"],
+    dining: ["Dining district", "#9d5346", "M-8-8V-2Q-5 1-2-2V-8 M-5-8V9 M5-8Q1-5 1 1H5 M5-8V9"],
+    depot: ["Service depot", "#806532", "M-8-1 0-8 8-1V8H-8Z M-5 8V0H5V8 M-5 3H5 M-5 5H5"],
+    district: ["District", "#426e75", "M-6-6H6V6H-6Z M-2-2H2V2H-2Z"],
 };
 const MAP_WIDTH = 760;
 const MAP_HEIGHT = 405;
@@ -92,6 +91,10 @@ function travelledRoads(stops, start, end) {
 
 function createMap(host, data, districts, label, onDistrict) {
     const drawing = svg("svg", {viewBox: "0 0 760 405", role: onDistrict ? "group" : "img", "aria-label": label});
+    const basemap = svg("g", {class: "city-basemap", "aria-hidden": "true"});
+    for (const layer of data.basemap.children) basemap.append(layer.cloneNode(true));
+    drawing.append(basemap);
+
     const values = Object.values(districts);
     const xMin = Math.min(...values.map(district => district.x));
     const xMax = Math.max(...values.map(district => district.x));
@@ -104,8 +107,11 @@ function createMap(host, data, districts, label, onDistrict) {
     ];
     const line = nodes => nodes.map(id => project(districts[id]).join(",")).join(" ");
 
-    for (const [origin, destination] of data.roads) {
-        drawing.append(svg("polyline", {points: line([origin, destination]), class: "road"}));
+    const roadLines = data.roads.map(road => line(road));
+    for (const roadClass of ["road-edge", "road-surface"]) {
+        for (const points of roadLines) {
+            drawing.append(svg("polyline", {points, class: "road " + roadClass}));
+        }
     }
 
     const plannedRoutes = data.trucks.map(truck => {
@@ -137,9 +143,9 @@ function createMap(host, data, districts, label, onDistrict) {
         const title = svg("title");
         const hit = svg("rect", {x: -30, y: -21, width: 60, height: 66, fill: "transparent"});
         const outline = svg("rect", {class: "district-outline", x: -20, y: -20, width: 40, height: 40, rx: 10});
-        const plate = svg("rect", {x: -16, y: -16, width: 32, height: 32, rx: 8, fill: "#203c4c", stroke: color});
+        const plate = svg("rect", {class: "district-plate", x: -16, y: -16, width: 32, height: 32, rx: 8, stroke: color});
         const icon = svg("path", {class: "district-icon", d: iconPath, stroke: color});
-        const balance = svg("rect", {x: -29, y: 22, width: 58, height: 22, rx: 5});
+        const balance = svg("rect", {class: "stock-badge", x: -29, y: 22, width: 58, height: 22, rx: 7});
         const name = svg("text", {class: "district-name", y: -25});
         const stock = svg("text", {class: "stock", y: 38});
         name.textContent = district.name;
@@ -165,8 +171,8 @@ function createMap(host, data, districts, label, onDistrict) {
         const badgeX = index % 2 ? 28 : -28;
         const badgeY = 3 + Math.floor(index / 2) * 25;
         const tether = svg("line", {x1: 0, y1: 0, x2: badgeX, y2: badgeY, stroke: truck.color, "stroke-width": 1.8});
-        const anchor = svg("path", {d: "M6 0-4 4-4-4Z", fill: truck.color, stroke: "#122734", "stroke-width": 1});
-        const circle = svg("circle", {cx: badgeX, cy: badgeY, r: 12, fill: truck.color, stroke: "#122734", "stroke-width": 2.5});
+        const anchor = svg("path", {d: "M6 0-4 4-4-4Z", fill: truck.color, stroke: "#fff", "stroke-width": 1.25});
+        const circle = svg("circle", {cx: badgeX, cy: badgeY, r: 12, fill: truck.color, stroke: "#fff", "stroke-width": 2});
         const number = svg("text", {class: "truck-id", x: badgeX, y: badgeY + 5});
         number.textContent = truck.id;
         marker.append(title, tether, anchor, circle, number);
@@ -191,7 +197,7 @@ function createMap(host, data, districts, label, onDistrict) {
                 const stock = frame.inventory[mark.district.id];
                 const target = plan.targets[mark.district.id];
                 const status = stock < target ? "shortage" : stock > target ? "surplus" : "target";
-                mark.balance.setAttribute("fill", DISTRICT_COLORS[status]);
+                mark.balance.setAttribute("data-stock-status", status);
                 mark.stock.textContent = stock + " / " + target;
                 mark.title.textContent = mark.district.name + " (" + mark.type + "): " + stock + " available, target " + target;
             }
@@ -314,7 +320,7 @@ export default function renderDashboard({parentElement, data}) {
     };
     const districts = Object.fromEntries(data.districts.map(district => [district.id, district]));
     const trucks = data.trucks.map((truck, index) => ({...truck, color: TRUCK_COLORS[index % TRUCK_COLORS.length]}));
-    const mapData = {...data, trucks};
+    const mapData = {...data, trucks, basemap: byId("city-basemap").content.firstElementChild};
     const runs = Object.fromEntries(Object.entries(data.runs).map(([name, run]) => [name, prepareRun(run, trucks, districts)]));
     const initialTargets = runs.annealing.plans[0].targets;
     const initialInventory = runs.annealing.frames[0].inventory;

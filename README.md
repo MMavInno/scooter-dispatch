@@ -37,6 +37,12 @@ python3 -m venv .venv
   Select a district to see its stock and the deliveries in the current plan.
   The map draws on deck.gl's [TripsLayer](https://deck.gl/docs/api-reference/geo-layers/trips-layer)
   and works offline with the built-in scenario.
+- The illustrated city backdrop uses the visual hierarchy of a light
+  basemap, inspired by [CARTO](https://docs.carto.com/carto-user-manual/maps/basemaps)
+  and the [Mapbox map design guide](https://www.mapbox.com/insights/map-design-process).
+  Buildings, local streets, parks, and the river provide context for the
+  fictional city. Only the roads identified in the legend as **Routing road**
+  are used by the planners.
 - **Play** runs the replay. Drag the timeline to inspect a moment, or select
   **Reset** to return to the start.
 - **Compare planners** shows both runs side by side at the same time. The

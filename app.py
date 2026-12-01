@@ -49,9 +49,11 @@ def dashboard_data(scenario: Scenario) -> dict:
 
 def main() -> None:
     st.set_page_config(page_title="Scooter Dispatch", layout="wide")
+    basemap = (FRONTEND / "basemap.svg").read_text(encoding="utf-8")
+    markup = (FRONTEND / "index.html").read_text(encoding="utf-8")
     dashboard = st.components.v2.component(
         "scooter_dispatch",
-        html=(FRONTEND / "index.html").read_text(encoding="utf-8"),
+        html=f'<template id="city-basemap">{basemap}</template>{markup}',
         css=(FRONTEND / "style.css").read_text(encoding="utf-8"),
         js=(FRONTEND / "replay.js").read_text(encoding="utf-8"),
     )
