@@ -1,5 +1,10 @@
+import json
+import subprocess
+import sys
 import unittest
 from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from planner import build_plan
 from scenario import DATA, City, District, Incident, Traffic, generate_requests, load_scenario, road_key
@@ -132,6 +137,37 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(recovered.final.inventory, scenario.targets)
         self.assertEqual(recovered.vans["2"].drives[0].start, 30)
         self.assertEqual(recovered.makespan, 40)
+
+
+class BenchmarkCLITests(unittest.TestCase):
+    def test_summary_exports_suite_and_per_seed_workday_shortfalls(self):
+        with TemporaryDirectory() as output:
+            path = Path(output) / "summary.json"
+            subprocess.run(
+                [sys.executable, "-m", "simulator", "--all-scenarios", "--seed", "26",
+                 "--runs", "2", "--summary", str(path)],
+                cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True, text=True,
+            )
+            easy, medium, hard, workday = json.loads(path.read_text(encoding="utf-8"))
+        for result, name in zip((easy, medium, hard), BENCHMARKS, strict=True):
+            self.assertEqual(result["scenario"], f"{name.title()} benchmark")
+            self.assertEqual(result["strategies"]["annealing"]["completed_runs"], 2)
+        self.assertEqual(easy["strategies"]["annealing"]["mean_completed_makespan_minutes"], 12)
+        self.assertEqual([run["seed"] for run in workday["runs"]], [26, 27])
+        first_opening = workday["strategies"]["annealing"]["opening_readiness"][0]
+        self.assertEqual(first_opening["period"], "Daytime")
+        self.assertEqual(first_opening["clock"], "10:00")
+        scenario = load_scenario()
+        deficits = [compare_strategies(scenario, seed)["annealing"].readiness[0]["deficits"]
+                    for seed in (26, 27)]
+        for result, expected in zip(workday["runs"], deficits, strict=True):
+            per_seed = result["strategies"]["annealing"]["period_readiness"][0]
+            self.assertEqual(per_seed["deficits"], expected)
+        self.assertEqual(first_opening["runs_on_target"], sum(not row for row in deficits))
+        self.assertEqual(first_opening["runs_with_shortfall_by_district"], {
+            district: sum(district in row for row in deficits)
+            for district in set().union(*deficits)
+        })
 
 
 if __name__ == "__main__":
