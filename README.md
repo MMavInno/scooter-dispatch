@@ -29,17 +29,15 @@ recorded road closure in **Hard**.
 
 ### 1. Read the dispatch plan
 
-Open **Dispatch** to follow the Simulated Annealing plan. The **Fleet &
-deliveries** panel shows the next delivery and the pickup and drop-off
-instructions for each van. A district label such as **15 / 41** shows 15
-scooters available against a target of 41. Select the district to see when a
-delivery is due.
+Open **Dispatch** to follow the Simulated Annealing plan. Select a van in
+**Fleet tracking** or on the map to highlight its routes and next delivery.
+**Fleet & deliveries** shows the pickup and drop-off instructions. A label
+such as **15 / 41** shows 15 scooters available against a target of 41.
+Select a district to see its delivery details below the playback controls.
 
 Use the slider or jump to **Morning**, **Daytime**, **Evening**, or **Night**.
 Dashed lines show planned routes. Fading trails follow the roads the vans
 just traveled.
-
-![The workday dispatch view at 07:00 with the next delivery and van assignments](docs/images/dispatch-start.jpg)
 
 ### 2. Simulate a road closure
 
@@ -49,10 +47,9 @@ turns red and the dispatch plan updates at the selected time. A van already on
 the road clears it before following the new route. To reopen the road at a
 later time, move the clock and select **Reopen road**.
 
-In the offline replay, select **Hard** and use **Jump to incident** to see a
-recorded closure at **07:06**. Advance the clock to follow the detour.
-
-![The hard benchmark after the Central Park to Rail Station road closes](docs/images/dispatch-delivery.jpg)
+Select **Replay 07:06 closure** in either version to follow a recorded detour
+in the Hard benchmark. The map highlights the closed road, shows the original
+and revised routes, and displays their delivery ETAs.
 
 ### 3. Compare the planners
 
@@ -173,7 +170,7 @@ scenario.py     Scenario loading, demand generation and time-dependent A*
 planner.py      Stock targets, Greedy and Simulated Annealing
 simulator.py    Rental and van events, benchmark CLI and reports
 export_demo.py  Builds the offline replay
-dashboard/      Shared dashboard with the schematic city map
+dashboard/      Shared dashboard and tilted city renderer
 data/           Workday and fixed-target benchmark inputs
 docs/           Generated browser replay and screenshots
 tests/          Routing, simulation and replay tests
@@ -194,4 +191,4 @@ a Python host to run new scenarios and recalculate arbitrary road incidents.
 ### References
 
 - **A\* and Simulated Annealing** — Week 6 of Introduction to Artificial Intelligence at Innopolis University.
-- **City map** — Original schematic artwork informed by [CARTO Basemaps](https://docs.carto.com/carto-user-manual/maps/basemaps) and the [Mapbox map design guide](https://www.mapbox.com/insights/map-design-process).
+- **City map** — Original procedural city artwork from the scenario coordinates.

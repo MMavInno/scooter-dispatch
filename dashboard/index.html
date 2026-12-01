@@ -1,93 +1,129 @@
 <main class="dashboard">
     <header class="page-header">
-        <div>
+        <div class="heading-copy">
+            <span class="dispatch-mark" aria-hidden="true"></span>
             <h1>Scooter Dispatch</h1>
-            <p id="scenario-period"></p>
         </div>
-        <nav class="view-switch" aria-label="Dashboard view">
-            <button type="button" id="dispatch-button" aria-pressed="true" aria-controls="dispatch-view">Dispatch</button>
-            <button type="button" id="compare-button" aria-pressed="false" aria-controls="comparison-view">Compare planners</button>
-        </nav>
+        <div class="page-actions">
+            <div class="scenario-select" hidden>
+                <label for="scenario-choice">Scenario</label>
+                <select id="scenario-choice"></select>
+            </div>
+            <nav class="view-switch" aria-label="Dashboard view">
+                <button type="button" id="dispatch-button" aria-pressed="true" aria-controls="dispatch-view">Dispatch</button>
+                <button type="button" id="compare-button" aria-pressed="false" aria-controls="comparison-view">Compare planners</button>
+            </nav>
+            <button type="button" id="replay-closure" class="primary-button closure-button" hidden>Replay 07:06 closure</button>
+        </div>
     </header>
 
-    <section class="timeline surface" aria-label="Simulation playback">
-        <div class="timeline-clock">
-            <label for="timeline-input">Simulation time</label>
-            <output id="clock" for="timeline-input"></output>
-        </div>
-        <button type="button" id="play-button" class="primary-button">Play</button>
-        <div class="timeline-track">
-            <input id="timeline-input" type="range" min="0" value="0" step="0.05">
-            <div class="time-ticks" id="time-ticks" aria-hidden="true"></div>
-        </div>
-        <button type="button" id="reset-button" class="secondary-button">Reset</button>
-        <div class="timeline-options">
-            <div id="period-jumps" class="period-jumps" aria-label="Jump to period"></div>
-            <label for="speed-input">Pace</label>
-            <select id="speed-input">
-                <option value="3">3 min/sec</option>
-                <option value="12" selected>12 min/sec</option>
-                <option value="30">30 min/sec</option>
-            </select>
-        </div>
-    </section>
-
-    <section class="road-controls surface" id="road-controls" aria-label="Road incidents" hidden>
-        <div class="road-actions" id="live-road-controls" hidden>
-            <label for="road-input">Road</label>
-            <select id="road-input"></select>
-            <button type="button" id="road-button" class="secondary-button">Block road</button>
-        </div>
-        <button type="button" id="jump-to-incident" class="secondary-button" hidden>Jump to incident</button>
-        <p id="incident-summary" role="status"></p>
-    </section>
-
-    <section id="dispatch-view" aria-label="Recommended dispatch plan">
-        <div class="dispatch-grid">
-            <section class="map-card surface" aria-labelledby="city-heading">
-                <header class="section-header">
-                    <div>
-                        <h2 id="city-heading">Dispatch map</h2>
-                        <p id="plan-period"></p>
-                    </div>
-                    <span class="map-count-label">Select a district to inspect it</span>
-                </header>
-                <div class="map-legend" aria-label="Map legend">
-                    <span>Scooters available / target stock</span>
-                    <span><i class="legend-dot shortage"></i>Shortage</span>
-                    <span><i class="legend-dot target"></i>On target</span>
-                    <span><i class="legend-dot surplus"></i>Surplus</span>
-                    <span><i class="legend-line"></i>Van route</span>
-                </div>
+    <div class="dispatch-workspace" id="dispatch-workspace">
+        <section id="dispatch-view" class="map-card surface" aria-labelledby="city-heading">
+            <div class="city-stage">
                 <div class="map-host" id="dispatch-map"></div>
-                <dl class="stats dispatch-stats">
-                    <div data-rental-metric><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
-                    <div><dt>Scooters below target</dt><dd id="dispatch-shortage"></dd></div>
-                    <div><dt>Scooters on vans</dt><dd id="dispatch-cargo"></dd></div>
-                </dl>
-            </section>
-
-            <aside class="fleet-panel surface" aria-labelledby="fleet-heading">
-                <header class="section-header">
-                    <div>
-                        <h2 id="fleet-heading">Fleet &amp; deliveries</h2>
-                        <p>Simulated Annealing dispatch plan</p>
-                    </div>
+                <header class="city-heading">
+                    <p class="scenario-period" id="scenario-period"></p>
+                    <h2 id="city-heading">Dispatch map</h2>
+                    <p id="plan-period"></p>
                 </header>
-                <div class="delivery-summary">
-                    <h3>Next delivery</h3>
-                    <p id="next-delivery"></p>
+                <aside class="map-overlay" aria-labelledby="map-fleet-heading">
+                    <div class="overlay-heading">
+                        <h3 id="map-fleet-heading">Fleet tracking</h3>
+                        <span class="planner-label">Annealing</span>
+                    </div>
+                    <div id="van-filter" class="van-filter" role="group" aria-label="Highlight a van"></div>
+                    <p id="map-focus" class="visually-hidden" aria-live="polite">All vans</p>
+                    <div class="delivery-summary">
+                        <h4>Next delivery</h4>
+                        <p id="next-delivery"></p>
+                    </div>
+                    <dl class="map-incident" id="map-incident" hidden>
+                        <div><dt>Original ETA</dt><dd id="original-eta"></dd></div>
+                        <div><dt>Detour ETA</dt><dd id="detour-eta"></dd></div>
+                        <div><dt>Delay</dt><dd id="eta-change"></dd></div>
+                    </dl>
+                </aside>
+            </div>
+            <div class="map-legend" aria-label="Map legend">
+                <span>Scooters available / target</span>
+                <span><i class="legend-dot shortage"></i>Shortage</span>
+                <span><i class="legend-dot target"></i>On target</span>
+                <span><i class="legend-dot surplus"></i>Surplus</span>
+                <span><i class="legend-line"></i>Planned route</span>
+                <span><i class="legend-line trail"></i>Van trail</span>
+                <span id="closure-key" hidden><i class="legend-line closure"></i>Closed road</span>
+                <span id="detour-key" hidden><i class="legend-line detour"></i>Detour</span>
+            </div>
+            <dl class="stats dispatch-stats">
+                <div data-rental-metric><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
+                <div><dt>Scooters below target</dt><dd id="dispatch-shortage"></dd></div>
+                <div><dt>Scooters on vans</dt><dd id="dispatch-cargo"></dd></div>
+            </dl>
+        </section>
+
+        <section class="timeline surface" aria-label="Simulation playback">
+            <div class="timeline-clock">
+                <label for="timeline-input">Simulation time</label>
+                <output id="clock" for="timeline-input"></output>
+            </div>
+            <button type="button" id="play-button" class="primary-button">Play</button>
+            <div class="timeline-track">
+                <input id="timeline-input" type="range" min="0" value="0" step="0.05">
+                <div class="time-ticks" id="time-ticks" aria-hidden="true"></div>
+            </div>
+            <button type="button" id="reset-button" class="secondary-button">Reset</button>
+            <div class="timeline-options">
+                <div id="period-jumps" class="period-jumps" aria-label="Jump to period"></div>
+                <div class="pace">
+                    <label for="speed-input">Pace</label>
+                    <select id="speed-input">
+                        <option value="3">3 min/sec</option>
+                        <option value="12" selected>12 min/sec</option>
+                        <option value="30">30 min/sec</option>
+                    </select>
                 </div>
-                <section class="district-details" aria-label="Selected district">
-                    <h3 id="district-title"></h3>
-                    <p id="district-stock"></p>
-                    <p id="district-next"></p>
-                    <p id="district-last" hidden></p>
-                </section>
-                <div id="fleet"></div>
-            </aside>
-        </div>
-    </section>
+            </div>
+        </section>
+
+        <section class="road-controls surface" id="road-controls" aria-label="Road incidents" hidden>
+            <div class="road-actions" id="live-road-controls" hidden>
+                <label for="road-input">Road</label>
+                <select id="road-input"></select>
+                <button type="button" id="road-button" class="secondary-button">Block road</button>
+            </div>
+            <button type="button" id="jump-to-incident" class="secondary-button" hidden>Jump to incident</button>
+            <p id="incident-summary" role="status"></p>
+        </section>
+
+        <section id="closure-analysis" class="closure-analysis surface" aria-labelledby="closure-heading" hidden>
+            <header class="section-header">
+                <div>
+                    <h2 id="closure-heading">The detour</h2>
+                    <p id="closure-detail"></p>
+                </div>
+            </header>
+            <dl class="closure-paths">
+                <div><dt><i class="legend-line"></i>Original route</dt><dd id="original-path"></dd></div>
+                <div><dt><i class="legend-line detour"></i>Detour</dt><dd id="detour-path"></dd></div>
+            </dl>
+        </section>
+
+        <section id="fleet-panel" class="fleet-panel surface" aria-labelledby="fleet-heading">
+            <header class="section-header">
+                <div>
+                    <h2 id="fleet-heading">Fleet &amp; deliveries</h2>
+                    <p>Simulated Annealing</p>
+                </div>
+            </header>
+            <div id="fleet"></div>
+            <section class="district-details" aria-label="Selected district">
+                <h3 id="district-title"></h3>
+                <p id="district-stock"></p>
+                <p id="district-next"></p>
+                <p id="district-last" hidden></p>
+            </section>
+        </section>
+    </div>
 
     <section id="comparison-view" aria-labelledby="comparison-heading" hidden>
         <header class="comparison-header surface">
@@ -137,6 +173,18 @@
                     <div id="annealing-route-sheets"></div>
                 </details>
             </section>
+        </div>
+    </section>
+
+    <section class="routing-notes" aria-labelledby="routing-heading">
+        <header>
+            <h2 id="routing-heading">How routing works</h2>
+            <button type="button" id="routing-compare" class="secondary-button">Compare planners</button>
+        </header>
+        <div class="routing-grid">
+            <article><h3>Find shortages</h3><p>Each district gets a stock target. Vans move scooters from districts with a surplus to districts below target.</p></article>
+            <article><h3>Assign vans</h3><p>Greedy picks the earliest available delivery. Simulated Annealing searches other stop orders and van assignments.</p></article>
+            <article><h3>Choose a road path</h3><p>A* uses travel times that change with traffic. When a road closes, the simulation plans the next move on roads that are open.</p></article>
         </div>
     </section>
 </main>
