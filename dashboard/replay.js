@@ -12,6 +12,7 @@ const DISTRICT_TYPES = {
 const MAP_WIDTH = 760;
 const MAP_HEIGHT = 405;
 const PLAYBACK_RATE = 6;
+const TRAIL_WINDOWS = [[8, 5, 0.28], [5, 2, 0.58], [2, 0, 0.96]];
 
 function element(tag, className, value) {
     const node = document.createElement(tag);
@@ -70,6 +71,25 @@ function truckAt(truck, stops, districts, minute) {
     };
 }
 
+// Clip recent travel to the road segments crossed during the time window.
+function travelledRoads(stops, start, end) {
+    const segments = [];
+    for (const stop of stops) {
+        if (stop.arrival <= start || stop.departure >= end || !stop.length) continue;
+        let from = legFraction(stop, start) * stop.length;
+        let to = legFraction(stop, end) * stop.length;
+        for (const road of stop.roads) {
+            const begin = Math.max(0, from);
+            const finish = Math.min(road.length, to);
+            if (begin < finish) segments.push([roadPosition(road, begin), roadPosition(road, finish)]);
+            from -= road.length;
+            to -= road.length;
+            if (to <= 0) break;
+        }
+    }
+    return segments;
+}
+
 function createMap(host, data, districts, label, onDistrict) {
     const drawing = svg("svg", {viewBox: "0 0 760 405", role: onDistrict ? "group" : "img", "aria-label": label});
     const basemap = svg("g", {class: "city-basemap", "aria-hidden": "true"});
@@ -99,6 +119,11 @@ function createMap(host, data, districts, label, onDistrict) {
         drawing.append(planned);
         return planned;
     });
+    const trails = data.trucks.map(truck => TRAIL_WINDOWS.map(([, , opacity]) => {
+        const trail = svg("path", {class: "travel-trail", stroke: truck.color, opacity});
+        drawing.append(trail);
+        return trail;
+    }));
 
     const districtMarks = values.map(district => {
         const [type, color, iconPath] = DISTRICT_TYPES[district.kind] ?? DISTRICT_TYPES.district;
@@ -159,7 +184,7 @@ function createMap(host, data, districts, label, onDistrict) {
     let lastPlan;
     let lastFrame;
     let lastDistrict;
-    return ({frame, plan, trucks, selectedDistrict}) => {
+    return ({frame, plan, trucks, truckStops, minute, selectedDistrict}) => {
         if (plan !== lastPlan) {
             data.trucks.forEach((truck, index) => {
                 const stops = plan.stops.filter(stop => stop.truck === truck.id);
@@ -206,6 +231,11 @@ function createMap(host, data, districts, label, onDistrict) {
             }
             title.textContent = "Truck " + truck.id + ": " + state.status +
                 (state.road ? " via " + state.road.from.name + " → " + state.road.to.name : "");
+            TRAIL_WINDOWS.forEach(([start, end], band) => {
+                const trace = travelledRoads(truckStops[truck.id], minute - start, minute - end)
+                    .map(([from, to]) => "M" + project(from).join(",") + "L" + project(to).join(",")).join(" ");
+                trails[index][band].setAttribute("d", trace);
+            });
         });
         lastPlan = plan;
         lastFrame = frame;
@@ -280,7 +310,7 @@ function renderFleet(host, plan, trucks, truckStates, districts, minute, clock) 
     host.replaceChildren(...cards);
 }
 
-export {prepareRun, truckAt, distanceAt};
+export {prepareRun, truckAt, distanceAt, travelledRoads};
 
 export default function renderDashboard({parentElement, data}) {
     const byId = id => parentElement.querySelector("#" + id);
@@ -351,6 +381,8 @@ export default function renderDashboard({parentElement, data}) {
             frame: run.frames[Math.floor(minute)],
             plan: run.plans.findLast(plan => plan.start <= minute),
             trucks: trucks.map(truck => truckAt(truck, run.routes[truck.id], districts, minute)),
+            truckStops: run.routes,
+            minute,
         };
     }
 

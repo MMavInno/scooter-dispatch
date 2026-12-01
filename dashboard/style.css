@@ -43,9 +43,10 @@
 .map-count-label { color: var(--muted); font-size: .83rem; white-space: nowrap; }
 .map-host { background: var(--map); margin: 0 .75rem; border: 1px solid #d5e0dc; border-radius: 10px; overflow: hidden; }
 .map-host svg { display: block; width: 100%; height: auto; }
-.map-host .city-basemap, .map-host .road, .map-host .route { pointer-events: none; }
+.map-host .city-basemap, .map-host .road, .map-host .route, .map-host .travel-trail { pointer-events: none; }
 .map-host .road { fill: none; stroke: #fafbf7; stroke-width: 4.3; stroke-linecap: round; stroke-linejoin: round; }
 .map-host .route { fill: none; stroke-width: 3.5; stroke-dasharray: 5 9; }
+.map-host .travel-trail { fill: none; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
 .map-host text { font-family: "Inter", "Segoe UI", sans-serif; text-anchor: middle; }
 .map-host .river-name { fill: #548091; font-size: 15px; font-weight: 560; letter-spacing: .12em; }
 .map-host .district-name { fill: #243a40; font-size: 18px; font-weight: 730; paint-order: stroke; stroke: #f8faf2; stroke-width: 4px; stroke-linejoin: round; }

@@ -17,8 +17,9 @@ morning replay and works offline. For the Python simulator and local setup, see
 
 Open **Dispatch** to follow the recommended Simulated Annealing plan. The
 **Next delivery** card tells you which truck is due to arrive, where, and when.
-Dashed lines show each truck's route in the current planning window. Select a
-district marker to see its stock and deliveries.
+Dashed lines show each truck's route in the current planning window. Fading
+trails show where each truck has just driven. Select a district marker to see
+its stock and deliveries.
 
 A label such as **6 / 22** means **6 scooters available now / 22 scooters
 targeted for the current planning window**. This district is 16 scooters below
