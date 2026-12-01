@@ -44,12 +44,17 @@
 .map-host { background: var(--map); margin: 0 .75rem; border-radius: 10px; overflow: hidden; }
 .map-host svg { display: block; width: 100%; height: auto; }
 .map-host .road { stroke: #476475; stroke-width: 2; stroke-linecap: round; }
-.map-host .planned-route { opacity: .73; stroke-width: 3.6; stroke-dasharray: 6 7; }
-.map-host .active-route { stroke-width: 5; opacity: .93; }
+.map-host .planned-route { opacity: .48; stroke-width: 2.8; stroke-dasharray: 5 7; }
+.map-host .travel-trail { stroke-width: 5.5; }
 .map-host .route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .map-host text { font-family: "Inter", "Segoe UI", sans-serif; text-anchor: middle; }
 .map-host .district-name { fill: #f2f7fa; font-size: 18px; font-weight: 650; paint-order: stroke; stroke: var(--map); stroke-width: 5px; stroke-linejoin: round; }
 .map-host .district-icon { fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.map-host [role="button"] { cursor: pointer; }
+.map-host [role="button"]:focus-visible { outline: none; }
+.map-host .district-outline { fill: none; stroke: transparent; stroke-width: 1.7; }
+.map-host [role="button"]:hover .district-outline, .map-host [role="button"]:focus-visible .district-outline { stroke: #91c6ce; }
+.map-host [aria-pressed="true"] .district-outline { stroke: #f0f9fc; }
 .map-host .stock { fill: #152d3c; font-size: 16px; font-weight: 730; font-variant-numeric: tabular-nums; }
 .map-host .truck-id { fill: #142a38; font-size: 15px; font-weight: 800; }
 .map-host .map-scale { color: #b6c8d2; }
@@ -64,7 +69,7 @@
 .legend-dot.target { background: var(--target); }
 .legend-dot.surplus { background: var(--surplus); }
 .legend-line { display: inline-block; width: .9rem; border-top: 2px dashed #56727e; }
-.legend-line.active { border-top-style: solid; }
+.legend-line.recent { border: 0; height: 3px; background: linear-gradient(90deg, #56727e45, #56727e); border-radius: 2px; }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .75rem 1.05rem; gap: .65rem; }
 .dispatch-stats { border-top: 1px solid var(--border); }
@@ -75,6 +80,10 @@
 .delivery-summary { background: #eaf3f1; border-radius: 8px; padding: .62rem .75rem; margin: 0 .85rem .75rem; }
 .delivery-summary h3 { font-size: .8rem; color: #315d55; }
 .delivery-summary p { font-size: .92rem; font-weight: 650; margin-top: .13rem; }
+.district-details { border: 1px solid var(--border); border-radius: 8px; padding: .6rem .75rem; margin: 0 .85rem .75rem; }
+.district-details h3 { font-size: .9rem; }
+.district-details p { color: var(--muted); font-size: .81rem; margin-top: .14rem; }
+.district-details #district-next { color: var(--ink); }
 #fleet { padding: 0 .85rem; display: grid; gap: .75rem; }
 .truck-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .truck-header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; padding: .65rem .75rem; background: #f1f6f8; }

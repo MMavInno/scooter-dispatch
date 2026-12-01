@@ -32,13 +32,16 @@ python3 -m venv .venv
   truck's current road, load, destination, and other assigned deliveries.
 - The map uses icons for district types and color for stock status. Each
   stock label shows available scooters and the forecast target. Dashes
-  show the current plan. A solid line marks the road in use. A small tether
-  connects each truck number to its simulated position.
+  show the current plan. A fading trail shows the roads driven in the last
+  eight simulated minutes. The arrow shows the truck's position and direction.
+  Select a district to see its stock and the deliveries in the current plan.
+  The map draws on deck.gl's [TripsLayer](https://deck.gl/docs/api-reference/geo-layers/trips-layer)
+  and works offline with the built-in scenario.
 - **Play** runs the replay. Drag the timeline to inspect a moment, or select
   **Reset** to return to the start.
 - **Compare planners** shows both runs side by side at the same time. The
-  end-of-run summaries show the share of requests served and total truck
-  distance. The figures under each map show results up to the selected time.
+  morning peak benchmark reports the share of requests served and total
+  truck distance. The figures under each map show results up to the selected time.
 
 ## How the planner works
 

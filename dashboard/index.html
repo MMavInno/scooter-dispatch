@@ -31,14 +31,15 @@
                         <h2 id="city-heading">Dispatch map</h2>
                         <p id="plan-period"></p>
                     </div>
-                    <span class="map-count-label">Available / target</span>
+                    <span class="map-count-label">Select a district to inspect it</span>
                 </header>
                 <div class="map-legend" aria-label="Map legend">
+                    <span>Available / target</span>
                     <span><i class="legend-dot shortage"></i>Shortage</span>
                     <span><i class="legend-dot target"></i>On target</span>
                     <span><i class="legend-dot surplus"></i>Surplus</span>
                     <span><i class="legend-line"></i>Planned route</span>
-                    <span><i class="legend-line active"></i>Current road</span>
+                    <span><i class="legend-line recent"></i>Travel in last 8 min</span>
                 </div>
                 <div class="map-host" id="dispatch-map"></div>
                 <dl class="stats dispatch-stats">
@@ -59,6 +60,12 @@
                     <h3>Next delivery</h3>
                     <p id="next-delivery"></p>
                 </div>
+                <section class="district-details" aria-label="Selected district">
+                    <h3 id="district-title"></h3>
+                    <p id="district-stock"></p>
+                    <p id="district-next"></p>
+                    <p id="district-last" hidden></p>
+                </section>
                 <div id="fleet"></div>
             </aside>
         </div>
@@ -66,7 +73,7 @@
 
     <section id="comparison-view" aria-labelledby="comparison-heading" hidden>
         <header class="comparison-header surface">
-            <h2 id="comparison-heading">One demand stream, two planners</h2>
+            <h2 id="comparison-heading">Morning peak benchmark</h2>
             <p id="comparison-context"></p>
             <p id="comparison-outcome"></p>
         </header>
@@ -76,7 +83,7 @@
             <span><i class="legend-dot target"></i>On target</span>
             <span><i class="legend-dot surplus"></i>Surplus</span>
             <span><i class="legend-line"></i>Planned route</span>
-            <span><i class="legend-line active"></i>Current road</span>
+            <span><i class="legend-line recent"></i>Travel in last 8 min</span>
         </div>
         <div class="comparison-grid">
             <section class="comparison-card surface" aria-labelledby="greedy-heading">
