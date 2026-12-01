@@ -4,13 +4,26 @@ A dispatcher dashboard for shared scooters. Follow 180 scooters and three vans
 through a full workday, see how traffic changes the best path, and compare
 Greedy and Simulated Annealing on the same inputs.
 
-## Try the demo
+## Run the full app on Windows
+
+1. Install Python 3.12 or 3.13.
+2. On the repository's main page, choose **Code → Download ZIP**. If you
+   already have a local Git clone, run `git pull` in it.
+3. If you downloaded a ZIP, extract it first. Open the local project folder
+   in File Explorer and double-click `run.bat` next to `app.py`.
+4. Keep the console open while using the dashboard. If a browser tab does not
+   open automatically, open the **Local URL** printed in the console.
+
+The launcher creates `.venv` and installs the Python dependencies on the first
+run. The full app supports manual closures, custom benchmark inputs, and
+result downloads.
+
+## Try the offline replay
 
 Download [the browser replay](docs/index.html) using **Download raw file** on
 GitHub, then open the HTML file in a browser. Select **Workday**, **Easy**,
 **Medium**, or **Hard** at the top. The replay works offline and includes the
-recorded road closure in **Hard**. The [Streamlit app](#local-setup) supports
-manual closures, custom benchmark inputs, and result downloads.
+recorded road closure in **Hard**.
 
 ## How to use the dashboard
 
@@ -44,15 +57,17 @@ recorded closure at **07:06**. Advance the clock to follow the detour.
 ### 3. Compare the planners
 
 Open **Compare planners**. Both planners use the same starting stock, vans,
-traffic and incidents. On the workday scenario they also use identical rental
-requests. The metrics under the maps follow the slider. The summaries show
-the outcome of the whole run.
+traffic and incidents. Each van starts empty. On the workday scenario both
+planners also use identical rental requests. The metrics under the maps
+follow the slider. The summaries show the outcome of the whole run.
 
 Expand **Route sheets** under either planner to see the ordered van stops,
 pickup and drop-off quantities, road segments and actual travel times.
 **Makespan** is the number of minutes from the benchmark start until the
 last delivery, with **Incomplete** shown when the stock targets or queued
-work remain unfinished at the end.
+work remain unfinished at the end. **Total van distance** sums kilometers
+driven by every van, including empty legs and detours. It is exported as
+`distance_km`.
 
 ![The hard benchmark comparison at the end of the run with both makespans](docs/images/compare-planners.jpg)
 
@@ -61,7 +76,7 @@ work remain unfinished at the end.
 These are actual simulator runs with seed 26. All three fixed-target
 benchmarks finished with zero scooters below target.
 
-| Benchmark | Greedy distance | Greedy makespan | Annealing distance | Annealing makespan |
+| Benchmark | Greedy total van distance | Greedy makespan | Annealing total van distance | Annealing makespan |
 |---|---:|---:|---:|---:|
 | Easy | 3.16 km | 12 min | 3.16 km | 12 min |
 | Medium | 45.68 km | 72 min | 40.37 km | 58 min |
@@ -81,8 +96,7 @@ Use Python 3.12 or 3.13. Run the commands from the repository root.
 
 **Windows PowerShell**
 
-On Windows, double-click [run.bat](run.bat) for setup and launch, or run the
-commands below.
+Use the [Windows launcher](#run-the-full-app-on-windows) or run these commands.
 
 ```powershell
 python -m venv .venv
@@ -109,12 +123,12 @@ python3 -m venv .venv
   The heuristic uses straight-line travel at free-flow speed. New closures
   exclude the road from subsequent routing decisions. If a laden van has no
   reachable route, it waits with its cargo until a route becomes available.
-- **Assignments.** Jobs carry up to ten scooters in the bundled fleet. Greedy
-  assigns the next feasible job to the van that can finish first. Simulated
-  Annealing changes job order and preferred vans, prioritizing scheduled
-  scooters, then distance, then completion time. The fleet schedule is a
-  heuristic. A* optimizes each road path for arrival time under the current
-  conditions.
+- **Assignments.** Jobs carry up to ten scooters in the bundled fleet. The
+  greedy assignment rule serves as the baseline and helps construct candidate
+  schedules. Simulated Annealing, the course algorithm for scheduling, changes
+  job order and preferred vans, prioritizing scheduled scooters, then distance,
+  then completion time. A* optimizes each road path for arrival time under the
+  current conditions.
 - **Simulation.** Rentals remove stock at departure and return it at arrival.
   Vans pick up and drop off stock only at the end of handling. Unserved
   rentals and stock shortfalls remain visible as separate metrics.

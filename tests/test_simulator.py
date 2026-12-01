@@ -58,6 +58,7 @@ class SimulationTests(unittest.TestCase):
         self.assertTrue(10 <= average <= 12)
         for strategy, run in compare_strategies(scenario, scenario.seed).items():
             with self.subTest(strategy=strategy):
+                self.assertEqual(run.snapshots[0].on_trucks, 0)
                 self.assertEqual(run.final.served + run.final.missed, len(requests))
                 self.assertEqual([row["minute"] for row in run.readiness], [180, 600, 900, 1440])
                 self.assertEqual(run.readiness[-1]["deficits"], {})
@@ -74,12 +75,13 @@ class SimulationTests(unittest.TestCase):
                         self.assertIn(cargo, range(van.truck.capacity + 1))
                     self.assertEqual(cargo, 0)
 
-    def test_benchmark_results_include_allocation_route_sheets_and_makespan(self):
+    def test_benchmarks_start_empty_and_report_makespan_and_total_van_distance(self):
         for name in BENCHMARKS:
             scenario = load_scenario(DATA / f"{name}.json")
             runs = compare_strategies(scenario, scenario.seed)
             for strategy, run in runs.items():
                 with self.subTest(name=name, strategy=strategy):
+                    self.assertEqual(run.snapshots[0].on_trucks, 0)
                     self.assertEqual(run.final.inventory, scenario.targets)
                     last = max(visit.end for van in run.vans.values() for visit in van.visits)
                     self.assertEqual(run.makespan, last)
@@ -87,6 +89,10 @@ class SimulationTests(unittest.TestCase):
                     self.assertTrue(result["dispatch_plans"][0]["stops"])
                     self.assertEqual(result["makespan_minutes"], last)
                     self.assertEqual(set(result["route_sheets"]), {truck.id for truck in scenario.trucks})
+                    fleet_distance = sum(
+                        road["distance"] for sheet in result["route_sheets"].values() for road in sheet["roads"]
+                    )
+                    self.assertEqual(result["distance_km"], round(fleet_distance, 3))
                     if name == "easy":
                         self.assertEqual(run.makespan, 12)
                         self.assertAlmostEqual(run.final.distance, scenario.city.neighbors["station"]["north"])
