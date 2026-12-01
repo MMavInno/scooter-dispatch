@@ -27,10 +27,13 @@ python3 -m venv .venv
 
 ## Use the dashboard
 
-- **Dispatch** shows the recommended Simulated Annealing plan. Each district
-  shows available scooters and its target. The numbered truck markers follow
-  the planned roads. The fleet cards show the current truck load, where the
-  truck is headed, and the scheduled or completed deliveries.
+- **Dispatch** is the operator's view of the recommended Simulated Annealing
+  plan. Start with **Next delivery**, then use the fleet cards to see the
+  truck's current road, load, destination, and other assigned deliveries.
+- The map uses icons for district types and color for stock status. Each
+  stock label shows available scooters and the forecast target. Dashes
+  show the current plan. A solid line marks the road in use. A small tether
+  connects each truck number to its simulated position.
 - **Play** runs the replay. Drag the timeline to inspect a moment, or select
   **Reset** to return to the start.
 - **Compare planners** shows both runs side by side at the same time. The
@@ -72,9 +75,13 @@ python -m unittest discover -s tests -v
 python -m simulator --seed 26 --runs 10
 ```
 
+The browser's movement and distance calculation can also be tested with
+`node --test tests/test_replay.mjs` on Node.js 22.7 or later.
+
 Pass `--scenario` to use another scenario JSON file. The simulator calculates
 the share of requests served and total truck distance for each run.
 
 The simulation runs in Python. Its recorded events and stock snapshots are
-sent to the browser once. The browser handles the timeline and interpolates
-truck positions along the planned road segments between recorded events.
+sent to the browser once. The replay uses the same road segments to interpolate
+truck positions and calculate distance traveled. The clock displays seconds
+to make changes within a minute visible while scrubbing.

@@ -31,7 +31,11 @@ def dashboard_data(scenario: Scenario) -> dict:
                         "start": minute,
                         "targets": plan.targets,
                         "stops": [
-                            {**asdict(stop), "actual": simulation.executed[stop]}
+                            {
+                                **asdict(stop),
+                                "path": {"nodes": stop.path.nodes},
+                                "actual": simulation.executed[stop],
+                            }
                             for stop in plan.stops
                         ],
                     }

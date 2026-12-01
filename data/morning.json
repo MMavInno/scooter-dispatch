@@ -6,14 +6,14 @@
   "service_minutes": 2,
   "seed": 26,
   "districts": [
-    {"id": "depot", "name": "Service Depot", "x": -2, "y": -3, "scooters": 0, "reserve": 0},
-    {"id": "north", "name": "North Housing", "x": -3, "y": 3, "scooters": 6, "reserve": 3},
-    {"id": "west", "name": "West Housing", "x": -5, "y": 0, "scooters": 8, "reserve": 3},
-    {"id": "station", "name": "Rail Station", "x": 0, "y": 2, "scooters": 11, "reserve": 4},
-    {"id": "office", "name": "Business Center", "x": 3, "y": 3, "scooters": 5, "reserve": 3},
-    {"id": "mall", "name": "Shopping Center", "x": 4, "y": 0, "scooters": 12, "reserve": 3},
-    {"id": "park", "name": "Central Park", "x": 0, "y": -2, "scooters": 27, "reserve": 4},
-    {"id": "leisure", "name": "Dining District", "x": 3, "y": -3, "scooters": 16, "reserve": 3}
+    {"id": "depot", "name": "Service Depot", "kind": "depot", "x": -2, "y": -3, "scooters": 0, "reserve": 0},
+    {"id": "north", "name": "North Housing", "kind": "housing", "x": -3, "y": 3, "scooters": 6, "reserve": 3},
+    {"id": "west", "name": "West Housing", "kind": "housing", "x": -5, "y": 0, "scooters": 8, "reserve": 3},
+    {"id": "station", "name": "Rail Station", "kind": "transit", "x": 0, "y": 2, "scooters": 11, "reserve": 4},
+    {"id": "office", "name": "Business Center", "kind": "business", "x": 3, "y": 3, "scooters": 5, "reserve": 3},
+    {"id": "mall", "name": "Shopping Center", "kind": "shopping", "x": 4, "y": 0, "scooters": 12, "reserve": 3},
+    {"id": "park", "name": "Central Park", "kind": "park", "x": 0, "y": -2, "scooters": 27, "reserve": 4},
+    {"id": "leisure", "name": "Dining District", "kind": "dining", "x": 3, "y": -3, "scooters": 16, "reserve": 3}
   ],
   "roads": [
     ["depot", "west"], ["depot", "park"], ["west", "north"], ["west", "station"],

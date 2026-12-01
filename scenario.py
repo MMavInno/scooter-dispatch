@@ -16,6 +16,7 @@ class District:
     y: float
     scooters: int
     reserve: int
+    kind: str = "district"
 
 
 @dataclass(frozen=True)

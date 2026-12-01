@@ -28,19 +28,19 @@
             <section class="map-card surface" aria-labelledby="city-heading">
                 <header class="section-header">
                     <div>
-                        <h2 id="city-heading">City map</h2>
+                        <h2 id="city-heading">Dispatch map</h2>
                         <p id="plan-period"></p>
                     </div>
                     <span class="map-count-label">Available / target</span>
                 </header>
-                <div class="map-host" id="dispatch-map"></div>
                 <div class="map-legend" aria-label="Map legend">
                     <span><i class="legend-dot shortage"></i>Shortage</span>
                     <span><i class="legend-dot target"></i>On target</span>
                     <span><i class="legend-dot surplus"></i>Surplus</span>
                     <span><i class="legend-line"></i>Planned route</span>
-                    <span><i class="legend-line active"></i>Driving now</span>
+                    <span><i class="legend-line active"></i>Current road</span>
                 </div>
+                <div class="map-host" id="dispatch-map"></div>
                 <dl class="stats dispatch-stats">
                     <div><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
                     <div><dt>Missed requests</dt><dd id="dispatch-missed"></dd></div>
@@ -52,9 +52,13 @@
                 <header class="section-header">
                     <div>
                         <h2 id="fleet-heading">Fleet &amp; deliveries</h2>
-                        <p>Recommended by Simulated Annealing</p>
+                        <p>Follow the transfers recommended by Simulated Annealing.</p>
                     </div>
                 </header>
+                <div class="delivery-summary">
+                    <h3>Next delivery</h3>
+                    <p id="next-delivery"></p>
+                </div>
                 <div id="fleet"></div>
             </aside>
         </div>
@@ -66,6 +70,14 @@
             <p id="comparison-context"></p>
             <p id="comparison-outcome"></p>
         </header>
+        <div class="map-legend comparison-legend" aria-label="Map legend">
+            <span>Available / target</span>
+            <span><i class="legend-dot shortage"></i>Shortage</span>
+            <span><i class="legend-dot target"></i>On target</span>
+            <span><i class="legend-dot surplus"></i>Surplus</span>
+            <span><i class="legend-line"></i>Planned route</span>
+            <span><i class="legend-line active"></i>Current road</span>
+        </div>
         <div class="comparison-grid">
             <section class="comparison-card surface" aria-labelledby="greedy-heading">
                 <header class="section-header">
@@ -91,14 +103,6 @@
                     <div><dt>Distance so far</dt><dd id="annealing-distance"></dd></div>
                 </dl>
             </section>
-        </div>
-        <div class="map-legend comparison-legend" aria-label="Map legend">
-            <span>Available / target</span>
-            <span><i class="legend-dot shortage"></i>Shortage</span>
-            <span><i class="legend-dot target"></i>On target</span>
-            <span><i class="legend-dot surplus"></i>Surplus</span>
-            <span><i class="legend-line"></i>Planned route</span>
-            <span><i class="legend-line active"></i>Driving now</span>
         </div>
     </section>
 </main>

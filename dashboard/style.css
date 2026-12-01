@@ -28,7 +28,7 @@
 .view-switch button[aria-pressed="true"] { color: var(--ink); background: white; box-shadow: 0 1px 3px #152d3c20; }
 
 .timeline { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: .8rem 1rem; margin-bottom: 1rem; }
-.timeline-clock { min-width: 7rem; }
+.timeline-clock { min-width: 7.5rem; }
 .timeline-clock label { display: block; color: var(--muted); font-size: .82rem; }
 .timeline-clock output { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; font-weight: 720; line-height: 1.16; }
 .primary-button, .secondary-button { min-width: 4.5rem; border-radius: 8px; border: 1px solid var(--border); padding: .53rem .65rem; }
@@ -49,9 +49,15 @@
 .map-host .route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .map-host text { font-family: "Inter", "Segoe UI", sans-serif; text-anchor: middle; }
 .map-host .district-name { fill: #f2f7fa; font-size: 18px; font-weight: 650; paint-order: stroke; stroke: var(--map); stroke-width: 5px; stroke-linejoin: round; }
+.map-host .district-icon { fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .map-host .stock { fill: #152d3c; font-size: 16px; font-weight: 730; font-variant-numeric: tabular-nums; }
-.map-host .truck-id { fill: #142a38; font-size: 19px; font-weight: 800; }
+.map-host .truck-id { fill: #142a38; font-size: 15px; font-weight: 800; }
+.map-host .map-scale { color: #b6c8d2; }
+.map-host .map-scale path { stroke: currentColor; fill: none; stroke-width: 1.4; }
+.map-host .map-scale text { fill: currentColor; font-size: 13px; }
 .map-legend { display: flex; flex-wrap: wrap; gap: .35rem 1.05rem; padding: .7rem 1rem; color: var(--muted); font-size: .82rem; }
+.map-card .map-legend { padding-top: 0; }
+.map-card .map-host { margin-bottom: .75rem; }
 .map-legend span { display: inline-flex; gap: .35rem; align-items: center; white-space: nowrap; }
 .legend-dot { display: inline-block; height: .68rem; width: .68rem; border: 1px solid #152d3c4d; border-radius: 50%; }
 .legend-dot.shortage { background: var(--shortage); }
@@ -66,12 +72,16 @@
 .stats dd { font-size: 1.22rem; font-variant-numeric: tabular-nums; font-weight: 720; }
 
 .fleet-panel { padding-bottom: .85rem; }
+.delivery-summary { background: #eaf3f1; border-radius: 8px; padding: .62rem .75rem; margin: 0 .85rem .75rem; }
+.delivery-summary h3 { font-size: .8rem; color: #315d55; }
+.delivery-summary p { font-size: .92rem; font-weight: 650; margin-top: .13rem; }
 #fleet { padding: 0 .85rem; display: grid; gap: .75rem; }
 .truck-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .truck-header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; padding: .65rem .75rem; background: #f1f6f8; }
 .truck-number { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; color: #132d3b; font-weight: 800; }
 .truck-header h3 { font-size: .99rem; }
 .truck-status { color: var(--muted); font-size: .83rem; line-height: 1.3; }
+.truck-road { color: #354e5f; font-size: .78rem; line-height: 1.3; }
 .truck-cargo { font-size: .76rem; font-weight: 670; font-variant-numeric: tabular-nums; text-align: right; }
 .transfer-list { list-style: none; margin: 0; padding: 0 .75rem; }
 .transfer { padding: .55rem 0; }
@@ -87,7 +97,7 @@
 .comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
 .comparison-totals { color: var(--ink); font-size: .86rem; font-weight: 680; background: #eaf3f1; padding: .52rem .7rem; border-radius: 7px; }
 .dashboard .comparison-totals { margin: 0 .75rem .6rem; }
-.comparison-legend { padding-left: 0; }
+.comparison-legend { padding: 0 .2rem .65rem; }
 
 @media (max-width: 880px) {
     .dispatch-grid { grid-template-columns: 1fr; }
