@@ -1,68 +1,131 @@
-import math
 import unittest
+from dataclasses import replace
 
 from planner import build_plan
-from scenario import generate_requests, load_scenario
-from simulator import compare_strategies, simulate
+from scenario import DATA, City, District, Incident, Traffic, generate_requests, load_scenario, road_key
+from simulator import BENCHMARKS, benchmark_report, compare_strategies
+
+
+class RoutingTests(unittest.TestCase):
+    def test_astar_changes_route_with_traffic_and_excludes_closed_roads(self):
+        city = City(
+            [District("a", "A", 0, 0, 0, 0), District("b", "B", 1, 1, 0, 0), District("c", "C", 2, 0, 0, 0)],
+            [["a", "b"], ["b", "c"], ["a", "c"]], 60, (Traffic(10, 30, ("a", "c"), 4),),
+        )
+        self.assertEqual(city.edge_minutes("a", "c", 9), 5)
+        arrivals = [time + city.edge_minutes("a", "c", time) for time in range(35)]
+        self.assertEqual(arrivals, sorted(arrivals))
+        self.assertEqual(city.shortest_path("a", "c", 0).nodes, ("a", "c"))
+        path = city.shortest_path("a", "c", 9)
+        self.assertEqual((path.nodes, path.times), (("a", "b", "c"), (2, 2)))
+        self.assertEqual(city.shortest_path("a", "c", 40).nodes, ("a", "c"))
+        self.assertEqual(city.shortest_path("a", "c", 0, frozenset({("a", "c")})).nodes, path.nodes)
+        self.assertIsNone(city.shortest_path("a", "c", 0, frozenset({("a", "c"), ("b", "c")})))
+
+    def test_annealing_keeps_the_best_plan_and_respects_truck_capacity(self):
+        scenario = load_scenario(DATA / "medium.json")
+        inventory = {district.id: district.scooters for district in scenario.city.districts.values()}
+        plans = [
+            build_plan(scenario, inventory, scenario.trucks, 0, scenario.duration, scenario.targets,
+                       strategy, scenario.seed, frozenset())
+            for strategy in ("greedy", "annealing")
+        ]
+        greedy, improved = plans
+        self.assertLess(improved.score, greedy.score)
+        for stop in improved.stops:
+            path = stop.path
+            time = stop.departure
+            for start, end, duration in zip(path.nodes, path.nodes[1:], path.times):
+                self.assertEqual(duration, scenario.city.edge_minutes(start, end, time))
+                time += duration
+            self.assertEqual(stop.arrival, time)
+            self.assertEqual(stop.minute - stop.arrival, scenario.service_minutes)
+            self.assertLessEqual(stop.order.quantity, 10)
+            self.assertLessEqual(stop.minute, scenario.duration)
 
 
 class SimulationTests(unittest.TestCase):
-    def setUp(self):
-        self.scenario = load_scenario()
-        self.inventory = {
-            district.id: district.scooters for district in self.scenario.city.districts.values()
-        }
-
-    def test_shortest_path_uses_existing_roads(self):
-        city = self.scenario.city
-        path = city.shortest_path("depot", "office")
-        self.assertEqual(path.nodes[0], "depot")
-        self.assertEqual(path.nodes[-1], "office")
-        edges = list(zip(path.nodes, path.nodes[1:]))
-        for start, end in edges:
-            self.assertIn(end, city.neighbors[start])
-        self.assertAlmostEqual(path.distance, sum(city.neighbors[start][end] for start, end in edges))
-
-    def test_annealing_keeps_the_best_plan_and_respects_truck_capacity(self):
-        scenario = self.scenario
-        greedy = build_plan(scenario, self.inventory, scenario.trucks, 0, "greedy", scenario.seed)
-        improved = build_plan(scenario, self.inventory, scenario.trucks, 0, "annealing", scenario.seed)
-        self.assertLessEqual(improved.score, greedy.score)
-        self.assertTrue(improved.stops)
-        capacities = {truck.id: truck.capacity for truck in scenario.trucks}
-        cargo = dict.fromkeys(capacities, 0)
-        for stop in sorted(improved.stops, key=lambda stop: stop.minute):
-            cargo[stop.truck] += stop.quantity if stop.action == "pickup" else -stop.quantity
-            self.assertIn(cargo[stop.truck], range(capacities[stop.truck] + 1))
-            self.assertEqual(stop.arrival - stop.departure, math.ceil(stop.path.distance * (60 / scenario.truck_speed)))
-            self.assertEqual(stop.minute - stop.arrival, scenario.service_minutes)
-            self.assertLessEqual(stop.minute, scenario.planning_interval)
-        self.assertEqual(sum(cargo.values()), 0)
-
-    def test_deliveries_only_change_the_destination_when_unloaded(self):
-        simulation = simulate(self.scenario, [], "annealing", self.scenario.seed)
-        first_delivery = min(
-            (stop for stop in simulation.plans[0].stops if stop.action == "delivery"),
-            key=lambda stop: stop.minute,
-        )
-        district = first_delivery.district
-        before = simulation.snapshots[first_delivery.minute - 1].inventory[district]
-        after = simulation.snapshots[first_delivery.minute].inventory[district]
-        self.assertEqual(before, self.inventory[district])
-        self.assertEqual(after - before, first_delivery.quantity)
-
-    def test_both_strategies_replay_all_requests_and_conserve_scooters(self):
-        scenario = self.scenario
+    def test_workday_replays_shared_demand_and_preserves_every_scooter(self):
+        scenario = load_scenario()
         requests = generate_requests(scenario, scenario.seed)
         self.assertEqual(requests, generate_requests(scenario, scenario.seed))
-        total = sum(self.inventory.values())
-        for strategy, simulation in compare_strategies(scenario, scenario.seed).items():
+        self.assertEqual([p.start for p in scenario.periods], [0, 180, 600, 900])
+        self.assertEqual(scenario.duration, 1440)
+        fleet_size = sum(district.scooters for district in scenario.city.districts.values())
+        self.assertIn(fleet_size, range(150, 201))
+        self.assertTrue(all(van.capacity == 10 for van in scenario.trucks))
+        average = sum(request.arrival - request.departure for request in requests) / len(requests)
+        self.assertTrue(10 <= average <= 12)
+        for strategy, run in compare_strategies(scenario, scenario.seed).items():
             with self.subTest(strategy=strategy):
-                self.assertEqual(simulation.final.served + simulation.final.missed, len(requests))
-                for snapshot in simulation.snapshots:
+                self.assertEqual(run.final.served + run.final.missed, len(requests))
+                self.assertEqual([row["minute"] for row in run.readiness], [180, 600, 900, 1440])
+                self.assertEqual(run.readiness[-1]["deficits"], {})
+                for snapshot in run.snapshots:
                     self.assertGreaterEqual(min(snapshot.inventory.values()), 0)
-                    self.assertEqual(sum(snapshot.inventory.values()) + snapshot.on_trucks + snapshot.in_use, total)
-                self.assertEqual(simulation.final.on_trucks, 0)
+                    self.assertEqual(sum(snapshot.inventory.values()) + snapshot.on_trucks + snapshot.in_use, fleet_size)
+                self.assertEqual(run.final.on_trucks, 0)
+                self.assertAlmostEqual(run.final.distance,
+                                       sum(drive.distance for van in run.vans.values() for drive in van.drives))
+                for van in run.vans.values():
+                    cargo = 0
+                    for visit in van.visits:
+                        cargo += visit.actual if visit.action == "pickup" else -visit.actual
+                        self.assertIn(cargo, range(van.truck.capacity + 1))
+                    self.assertEqual(cargo, 0)
+
+    def test_benchmark_results_include_allocation_route_sheets_and_makespan(self):
+        for name in BENCHMARKS:
+            scenario = load_scenario(DATA / f"{name}.json")
+            runs = compare_strategies(scenario, scenario.seed)
+            for strategy, run in runs.items():
+                with self.subTest(name=name, strategy=strategy):
+                    self.assertEqual(run.final.inventory, scenario.targets)
+                    last = max(visit.end for van in run.vans.values() for visit in van.visits)
+                    self.assertEqual(run.makespan, last)
+                    result = benchmark_report(scenario, scenario.seed, runs)["strategies"][strategy]
+                    self.assertTrue(result["dispatch_plans"][0]["stops"])
+                    self.assertEqual(result["makespan_minutes"], last)
+                    self.assertEqual(set(result["route_sheets"]), {truck.id for truck in scenario.trucks})
+                    if name == "easy":
+                        self.assertEqual(run.makespan, 12)
+                        self.assertAlmostEqual(run.final.distance, scenario.city.neighbors["station"]["north"])
+                        self.assertEqual(run.snapshots[11].inventory["north"], 15)
+                        self.assertEqual(run.snapshots[12].inventory["north"], 25)
+
+    def test_road_incident_preserves_past_and_updates_an_active_vans_route(self):
+        scenario = load_scenario(DATA / "hard.json")
+        open_run = compare_strategies(replace(scenario, incidents=()), scenario.seed)
+        road = road_key("park", "station")
+        for strategy, run in compare_strategies(scenario, scenario.seed).items():
+            base = open_run[strategy]
+            self.assertEqual(run.snapshots[:6], base.snapshots[:6])
+            for van in run.vans.values():
+                previous = [drive for drive in base.vans[van.truck.id].drives if drive.start < 6]
+                self.assertEqual([drive for drive in van.drives if drive.start < 6], previous)
+                for drive in van.drives:
+                    if 6 <= drive.start < 43:
+                        self.assertNotEqual(road_key(drive.origin, drive.destination), road)
+            van = run.vans["2"]
+            self.assertEqual(van.drives[0], base.vans["2"].drives[0])
+            self.assertTrue(van.drives[0].start < 6 < van.drives[0].end)
+            self.assertNotEqual(van.drives[1].destination, base.vans["2"].drives[1].destination)
+            self.assertIn(6, run.plans)
+            self.assertIn(43, run.plans)
+
+    def test_loaded_van_waits_if_disconnected_and_finishes_after_reopening(self):
+        scenario = load_scenario(DATA / "easy.json")
+        blocked = (Incident(1, ("north", "station")), Incident(1, ("north", "west")))
+        stalled = compare_strategies(scenario, scenario.seed, blocked)["annealing"]
+        self.assertIsNone(stalled.makespan)
+        self.assertEqual(stalled.final.shortage, 10)
+        self.assertEqual(stalled.final.on_trucks, 10)
+        self.assertFalse(stalled.vans["2"].drives)
+        opened = (*blocked, Incident(30, ("north", "station"), False))
+        recovered = compare_strategies(scenario, scenario.seed, opened)["annealing"]
+        self.assertEqual(recovered.final.inventory, scenario.targets)
+        self.assertEqual(recovered.vans["2"].drives[0].start, 30)
+        self.assertEqual(recovered.makespan, 40)
 
 
 if __name__ == "__main__":

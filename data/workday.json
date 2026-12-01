@@ -1,0 +1,80 @@
+{
+  "name": "Workday",
+  "duration": 1440,
+  "planning_interval": 60,
+  "next_morning": true,
+  "periods": [
+    {"name": "Morning", "start": 0, "end": 180},
+    {"name": "Daytime", "start": 180, "end": 600},
+    {"name": "Evening", "start": 600, "end": 900},
+    {"name": "Night", "start": 900, "end": 1440}
+  ],
+  "traffic": [
+    {"start": 0, "end": 180, "road": ["north", "station"], "factor": 1.65},
+    {"start": 0, "end": 140, "road": ["station", "office"], "factor": 1.8},
+    {"start": 150, "end": 450, "road": ["office", "mall"], "factor": 1.4},
+    {"start": 180, "end": 600, "road": ["park", "mall"], "factor": 1.3},
+    {"start": 600, "end": 805, "road": ["station", "west"], "factor": 1.7},
+    {"start": 600, "end": 810, "road": ["park", "station"], "factor": 1.65},
+    {"start": 660, "end": 900, "road": ["park", "leisure"], "factor": 1.35}
+  ],
+  "demand": [
+    {"start": 8, "end": 60, "origin": "north", "destination": "station", "trips": 27, "duration": 10},
+    {"start": 10, "end": 60, "origin": "west", "destination": "station", "trips": 23, "duration": 11},
+    {"start": 15, "end": 90, "origin": "north", "destination": "office", "trips": 17, "duration": 15},
+    {"start": 20, "end": 85, "origin": "station", "destination": "office", "trips": 31, "duration": 10},
+    {"start": 45, "end": 115, "origin": "west", "destination": "office", "trips": 20, "duration": 14},
+    {"start": 65, "end": 140, "origin": "north", "destination": "station", "trips": 26, "duration": 10},
+    {"start": 80, "end": 175, "origin": "station", "destination": "office", "trips": 41, "duration": 10},
+    {"start": 100, "end": 175, "origin": "west", "destination": "station", "trips": 31, "duration": 11},
+    {"start": 135, "end": 180, "origin": "office", "destination": "mall", "trips": 16, "duration": 11},
+    {"start": 180, "end": 350, "origin": "office", "destination": "mall", "trips": 50, "duration": 10},
+    {"start": 180, "end": 380, "origin": "station", "destination": "office", "trips": 54, "duration": 10},
+    {"start": 220, "end": 420, "origin": "mall", "destination": "park", "trips": 50, "duration": 9},
+    {"start": 230, "end": 475, "origin": "office", "destination": "park", "trips": 63, "duration": 12},
+    {"start": 300, "end": 540, "origin": "park", "destination": "station", "trips": 61, "duration": 11},
+    {"start": 400, "end": 600, "origin": "mall", "destination": "office", "trips": 46, "duration": 11},
+    {"start": 450, "end": 600, "origin": "park", "destination": "mall", "trips": 44, "duration": 9},
+    {"start": 600, "end": 740, "origin": "office", "destination": "station", "trips": 55, "duration": 10},
+    {"start": 600, "end": 795, "origin": "station", "destination": "west", "trips": 59, "duration": 11},
+    {"start": 605, "end": 845, "origin": "station", "destination": "north", "trips": 61, "duration": 10},
+    {"start": 620, "end": 865, "origin": "office", "destination": "leisure", "trips": 44, "duration": 13},
+    {"start": 640, "end": 885, "origin": "mall", "destination": "leisure", "trips": 40, "duration": 10},
+    {"start": 690, "end": 895, "origin": "park", "destination": "north", "trips": 38, "duration": 13},
+    {"start": 900, "end": 1020, "origin": "leisure", "destination": "west", "trips": 16, "duration": 13},
+    {"start": 900, "end": 1050, "origin": "leisure", "destination": "north", "trips": 22, "duration": 14},
+    {"start": 1050, "end": 1270, "origin": "mall", "destination": "west", "trips": 9, "duration": 15}
+  ],
+  "start_minute": 420,
+  "truck_speed": 24,
+  "service_minutes": 2,
+  "seed": 26,
+  "districts": [
+    {"id": "depot", "name": "Service Depot", "kind": "depot", "x": -2, "y": -3, "scooters": 8, "reserve": 0},
+    {"id": "north", "name": "North Housing", "kind": "housing", "x": -3, "y": 3, "scooters": 15, "reserve": 3},
+    {"id": "west", "name": "West Housing", "kind": "housing", "x": -5, "y": 0, "scooters": 13, "reserve": 3},
+    {"id": "station", "name": "Rail Station", "kind": "transit", "x": 0, "y": 2, "scooters": 22, "reserve": 4},
+    {"id": "office", "name": "Business Center", "kind": "business", "x": 3, "y": 3, "scooters": 18, "reserve": 3},
+    {"id": "mall", "name": "Shopping Center", "kind": "shopping", "x": 4, "y": 0, "scooters": 27, "reserve": 3},
+    {"id": "park", "name": "Central Park", "kind": "park", "x": 0, "y": -2, "scooters": 48, "reserve": 4},
+    {"id": "leisure", "name": "Dining District", "kind": "dining", "x": 3, "y": -3, "scooters": 29, "reserve": 3}
+  ],
+  "roads": [
+    ["depot", "west"],
+    ["depot", "park"],
+    ["west", "north"],
+    ["west", "station"],
+    ["north", "station"],
+    ["station", "office"],
+    ["station", "park"],
+    ["office", "mall"],
+    ["park", "leisure"],
+    ["park", "mall"],
+    ["mall", "leisure"]
+  ],
+  "trucks": [
+    {"id": "1", "location": "depot", "capacity": 10},
+    {"id": "2", "location": "station", "capacity": 10},
+    {"id": "3", "location": "office", "capacity": 10}
+  ]
+}

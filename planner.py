@@ -1,14 +1,10 @@
-"""Find redistribution jobs and schedule them on the fleet."""
+"""Turn a district stock target into capacity-constrained van assignments."""
 
 import math
 import random
 from dataclasses import dataclass
 
-from scenario import RoadPath, Scenario, Truck
-
-
-DELIVERY_WAIT_WEIGHT = 0.06
-DEFERRED_SCOOTER_PENALTY = 12
+from scenario import Road, RoadPath, Scenario, Truck
 
 
 @dataclass(frozen=True)
@@ -19,152 +15,198 @@ class Transfer:
 
 
 @dataclass(frozen=True)
-class Stop:
-    truck: str
+class Order:
     district: str
-    minute: int
     action: str
     quantity: int
-    path: RoadPath
+
+
+@dataclass(frozen=True)
+class Stop:
+    truck: str
+    order: Order
     departure: int
     arrival: int
+    minute: int
+    path: RoadPath
 
 
 @dataclass(frozen=True)
 class Plan:
     targets: dict[str, int]
     stops: tuple[Stop, ...]
-    score: float
+    score: tuple[int, float, int]
 
 
-def forecast_targets(scenario: Scenario, start: int, end: int) -> dict[str, int]:
-    """Estimate the scooters needed over a planning window."""
+def forecast_targets(
+    scenario: Scenario, start: int, end: int, opening: dict[str, int] | None = None,
+) -> dict[str, int]:
+    """Keep enough stock for the expected peak cumulative demand in the window."""
     reserves = {
         district.id: district.reserve for district in scenario.city.districts.values()
     }
-    targets = {district: float(reserve) for district, reserve in reserves.items()}
+    rates = {district: [0.0] * (end - start + 1) for district in reserves}
+    uncertainty = dict.fromkeys(reserves, 0.0)
     for profile in scenario.demand:
         rate = profile.trips / (profile.end - profile.start)
-        departures = max(0, min(end, profile.end) - max(start, profile.start))
-        arrivals = max(
-            0, min(end, profile.end + profile.duration) - max(start, profile.start + profile.duration)
-        )
-        targets[profile.origin] += rate * departures
-        targets[profile.destination] -= rate * arrivals
-    return {district: max(reserves[district], math.ceil(count)) for district, count in targets.items()}
+        for district, delay, change in (
+            (profile.origin, 0, rate), (profile.destination, profile.duration, -rate)
+        ):
+            lo = max(start, profile.start + delay)
+            hi = min(end, profile.end + delay)
+            if lo < hi:
+                rates[district][lo - start] += change
+                rates[district][hi - start] -= change
+                share = (hi - lo) / (profile.end - profile.start)
+                uncertainty[district] += profile.trips * share * (1 - share)
+    targets = {}
+    for district, changes in rates.items():
+        net = peak = rate = 0.0
+        for change in changes[:-1]:
+            rate += change
+            net += rate
+            peak = max(peak, net)
+        targets[district] = reserves[district] + math.ceil(peak - 1e-9)
+        if opening is not None:
+            # Keep a buffer for uncertainty in the timing of departures and returns.
+            required = opening[district] + math.ceil(max(0, net) + math.sqrt(uncertainty[district]) - 1e-9)
+            targets[district] = max(targets[district], required)
+    return targets
+
+
+def stock_targets(scenario: Scenario, minute: int, end: int) -> dict[str, int]:
+    if scenario.targets is not None:
+        return scenario.targets
+    period = next(period for period in scenario.periods if minute < period.end)
+    opening = None
+    if end == period.end < scenario.duration:
+        next_period = next(period for period in scenario.periods if period.start == end)
+        opening = forecast_targets(scenario, end, min(end + scenario.planning_interval, next_period.end))
+    if scenario.next_morning and period.end == scenario.duration:
+        morning_end = min(scenario.planning_interval, scenario.periods[0].end)
+        opening = forecast_targets(scenario, 0, morning_end)
+    return forecast_targets(scenario, minute, end, opening)
 
 
 def find_transfers(
-    scenario: Scenario, inventory: dict[str, int], targets: dict[str, int], capacity: int
+    scenario: Scenario, inventory: dict[str, int], targets: dict[str, int],
+    capacity: int, minute: int, blocked: frozenset[Road],
 ) -> list[Transfer]:
-    """Supply the largest shortages first from the nearest district with a surplus."""
+    """Match the largest shortages to reachable surplus and split loads by capacity."""
     surplus = {district: max(0, inventory[district] - target) for district, target in targets.items()}
     shortages = {
         district: target - inventory[district]
-        for district, target in targets.items()
-        if target > inventory[district]
+        for district, target in targets.items() if target > inventory[district]
     }
     transfers = []
     for destination in sorted(shortages, key=shortages.get, reverse=True):
+        options = []
+        for origin, count in surplus.items():
+            path = scenario.city.shortest_path(origin, destination, minute, blocked) if count else None
+            if path is not None:
+                options.append((path.distance, path.minutes, origin))
         shortage = shortages[destination]
-        while shortage and any(surplus.values()):
-            origin = min(
-                (district for district, count in surplus.items() if count),
-                key=lambda district: scenario.city.shortest_path(district, destination).distance,
-            )
-            quantity = min(shortage, surplus[origin], capacity)
-            transfers.append(Transfer(origin, destination, quantity))
-            shortage -= quantity
-            surplus[origin] -= quantity
+        for _, _, origin in sorted(options):
+            quantity = min(shortage, surplus[origin])
+            while quantity:
+                load = min(capacity, quantity)
+                transfers.append(Transfer(origin, destination, load))
+                surplus[origin] -= load
+                shortage -= load
+                quantity -= load
     return transfers
 
 
+def plan_stop(
+    scenario: Scenario, truck: str, position: str, minute: int, order: Order,
+    blocked: frozenset[Road],
+) -> Stop | None:
+    path = scenario.city.shortest_path(position, order.district, minute, blocked)
+    if path is None:
+        return None
+    arrival = minute + path.minutes
+    return Stop(truck, order, minute, arrival, arrival + scenario.service_minutes, path)
+
+
 def schedule_transfers(
-    scenario: Scenario, trucks: tuple[Truck, ...], transfers: list[Transfer], start: int, end: int
-) -> tuple[tuple[Stop, ...], float]:
-    """Assign each job to the truck that can finish it first."""
+    scenario: Scenario, trucks: tuple[Truck, ...], transfers: list[Transfer],
+    order: list[int], preferences: dict[int, str], start: int, end: int,
+    blocked: frozenset[Road],
+) -> tuple[tuple[Stop, ...], tuple[int, float, int]]:
+    """Schedule each pickup and delivery together so it fits the shift and van."""
     positions = {truck.id: truck.location for truck in trucks}
     ready_at = dict.fromkeys(positions, start)
     stops = []
-    score = 0.0
-    minutes_per_kilometer = 60 / scenario.truck_speed
-
-    for transfer in transfers:
-        delivery_path = scenario.city.shortest_path(transfer.origin, transfer.destination)
-        delivery_minutes = math.ceil(delivery_path.distance * minutes_per_kilometer)
+    deferred = 0
+    distance = 0.0
+    for index in order:
+        transfer = transfers[index]
+        pickups = Order(transfer.origin, "pickup", transfer.quantity)
+        deliveries = Order(transfer.destination, "delivery", transfer.quantity)
         candidates = []
         for truck in trucks:
             if truck.capacity < transfer.quantity:
                 continue
-            pickup_path = scenario.city.shortest_path(positions[truck.id], transfer.origin)
-            pickup_minutes = math.ceil(pickup_path.distance * minutes_per_kilometer)
-            pickup_at = ready_at[truck.id] + pickup_minutes + scenario.service_minutes
-            delivery_at = pickup_at + delivery_minutes + scenario.service_minutes
-            if delivery_at <= end:
-                candidates.append((delivery_at, pickup_path.distance, truck.id, pickup_at, pickup_path))
-
+            pickup = plan_stop(scenario, truck.id, positions[truck.id], ready_at[truck.id], pickups, blocked)
+            if pickup is None:
+                continue
+            delivery = plan_stop(scenario, truck.id, transfer.origin, pickup.minute, deliveries, blocked)
+            if delivery is None or delivery.minute > end:
+                continue
+            length = pickup.path.distance + delivery.path.distance
+            candidates.append((truck.id != preferences.get(index), delivery.minute, length, truck.id, pickup, delivery))
         if not candidates:
-            score += DEFERRED_SCOOTER_PENALTY * transfer.quantity
+            deferred += transfer.quantity
             continue
-
-        delivery_at, _, truck_id, pickup_at, pickup_path = min(candidates)
-        stops.append(
-            Stop(
-                truck_id, transfer.origin, pickup_at, "pickup", transfer.quantity, pickup_path,
-                departure=ready_at[truck_id], arrival=pickup_at - scenario.service_minutes,
-            )
-        )
-        stops.append(
-            Stop(
-                truck_id, transfer.destination, delivery_at, "delivery", transfer.quantity, delivery_path,
-                departure=pickup_at, arrival=delivery_at - scenario.service_minutes,
-            )
-        )
+        _, _, length, truck_id, pickup, delivery = min(candidates)
+        stops.extend((pickup, delivery))
         positions[truck_id] = transfer.destination
-        ready_at[truck_id] = delivery_at
-        delivery_delay = delivery_at - start
-        score += (
-            pickup_path.distance
-            + delivery_path.distance
-            + DELIVERY_WAIT_WEIGHT * transfer.quantity * delivery_delay
-        )
-
-    return tuple(stops), score
+        ready_at[truck_id] = delivery.minute
+        distance += length
+    return tuple(stops), (deferred, round(distance, 6), max(ready_at.values(), default=start) - start)
 
 
 def build_plan(
-    scenario: Scenario,
-    inventory: dict[str, int],
-    trucks: tuple[Truck, ...],
-    minute: int,
-    strategy: str,
-    seed: int,
+    scenario: Scenario, inventory: dict[str, int], trucks: tuple[Truck, ...],
+    minute: int, end: int, targets: dict[str, int], strategy: str, seed: int,
+    blocked: frozenset[Road],
 ) -> Plan:
-    """Build the greedy plan and optionally improve it with Simulated Annealing."""
+    """Start with Greedy, then anneal over job order and preferred van."""
     if strategy not in ("greedy", "annealing"):
         raise ValueError(f"Unknown strategy: {strategy}")
-    end = min(minute + scenario.planning_interval, scenario.duration)
-    targets = forecast_targets(scenario, minute, end)
     if not trucks:
-        return Plan(targets, (), 0.0)
-    order = find_transfers(scenario, inventory, targets, max(truck.capacity for truck in trucks))
-    stops, score = schedule_transfers(scenario, trucks, order, minute, end)
-    best_plan = Plan(targets, stops, score)
-    if strategy == "greedy" or len(order) < 2:
-        return best_plan
+        return Plan(targets, (), (0, 0.0, 0))
+    transfers = find_transfers(scenario, inventory, targets, max(truck.capacity for truck in trucks), minute, blocked)
+    order = list(range(len(transfers)))
+    preferences = {}
+    stops, score = schedule_transfers(scenario, trucks, transfers, order, preferences, minute, end, blocked)
+    best = Plan(targets, stops, score)
+    if strategy == "greedy" or not order:
+        return best
 
     random_source = random.Random(seed)
     temperature = 6.0
     for _ in range(160):
-        left, right = random_source.sample(range(len(order)), 2)
-        candidate = order.copy()
-        candidate[left], candidate[right] = candidate[right], candidate[left]
-        candidate_stops, candidate_score = schedule_transfers(scenario, trucks, candidate, minute, end)
-        difference = candidate_score - score
+        candidate_order = order.copy()
+        candidate_preferences = preferences.copy()
+        if len(order) > 1 and random_source.random() < 0.65:
+            left, right = random_source.sample(range(len(order)), 2)
+            candidate_order[left], candidate_order[right] = candidate_order[right], candidate_order[left]
+        else:
+            job = random_source.choice(order)
+            candidate_preferences[job] = random_source.choice(trucks).id
+        candidate_stops, candidate_score = schedule_transfers(
+            scenario, trucks, transfers, candidate_order, candidate_preferences, minute, end, blocked,
+        )
+        if candidate_score < best.score:
+            best = Plan(targets, candidate_stops, candidate_score)
+        if candidate_score[0] != score[0]:
+            difference = 10 * (candidate_score[0] - score[0])
+        elif candidate_score[1] != score[1]:
+            difference = candidate_score[1] - score[1]
+        else:
+            difference = (candidate_score[2] - score[2]) / 60
         if difference <= 0 or random_source.random() < math.exp(-difference / temperature):
-            order, score = candidate, candidate_score
-            if score < best_plan.score:
-                best_plan = Plan(targets, candidate_stops, score)
+            order, preferences, score = candidate_order, candidate_preferences, candidate_score
         temperature *= 0.97
-
-    return best_plan
+    return best

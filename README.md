@@ -1,72 +1,83 @@
 # Scooter Dispatch
 
-A browser dashboard for rebalancing shared scooters in a simulated city. Follow
-two trucks through the 07:00–10:00 morning peak and compare two routing strategies
-on the same rental requests.
+A dispatcher dashboard for shared scooters. Follow 180 scooters and three vans
+through a full workday, see how traffic changes the best path, and compare
+Greedy and Simulated Annealing on the same inputs.
 
 ## Try the demo
 
-Open the [standalone browser demo](docs/index.html) on GitHub, choose **Download raw
-file**, then open the downloaded HTML file in a browser. It contains the built-in
-morning replay and works offline. For the Python simulator and local setup, see
-[For developers](#for-developers).
+Download [the browser replay](docs/index.html) using **Download raw file** on
+GitHub, then open the HTML file in a browser. Select **Workday**, **Easy**,
+**Medium**, or **Hard** at the top. The replay works offline and includes the
+recorded road closure in **Hard**. The [Streamlit app](#local-setup) supports
+manual closures, custom benchmark inputs, and result downloads.
 
 ## How to use the dashboard
 
 ### 1. Read the dispatch plan
 
-Open **Dispatch** to follow the recommended Simulated Annealing plan. The
-**Next delivery** card tells you which truck is due to arrive, where, and when.
-Dashed lines show each truck's route in the current planning window. Fading
-trails show where each truck has just driven. Select a district marker to see
-its stock and deliveries.
+Open **Dispatch** to follow the Simulated Annealing plan. The **Fleet &
+deliveries** panel shows the next delivery and the pickup and drop-off
+instructions for each van. A district label such as **15 / 41** shows 15
+scooters available against a target of 41. Select the district to see when a
+delivery is due.
 
-A label such as **6 / 22** means **6 scooters available now / 22 scooters
-targeted for the current planning window**. This district is 16 scooters below
-its target. The target accounts for expected departures, expected returns, and
-the reserve. The stock color shows shortage, on target, or surplus.
+Use the slider or jump to **Morning**, **Daytime**, **Evening**, or **Night**.
+Dashed lines show planned routes. Fading trails follow the roads the vans
+just traveled.
 
-![Dispatch at 07:00 with North Housing's stock at six of a target of twenty-two and a delivery due at 07:12](docs/images/dispatch-start.jpg)
+![The workday dispatch view at 07:00 with the next delivery and van assignments](docs/images/dispatch-start.jpg)
 
-### 2. Follow a delivery
+### 2. Simulate a road closure
 
-Select **Play** to replay the morning or drag the timeline to a specific time.
-Try **07:12** with **North Housing** selected. The district details record that
-Truck 2 delivered seven scooters. The stock figure also reflects any rentals
-and returns that occurred before the selected time. Select **Reset** to start
-again at 07:00.
+In the Streamlit app, move the clock to **07:04** in **Workday**, choose
+**North Housing ↔ Rail Station**, and select **Block road**. The closed road
+turns red and the dispatch plan updates at the selected time. A van already on
+the road clears it before following the new route. To reopen the road at a
+later time, move the clock and select **Reopen road**.
 
-![North Housing selected at 07:12 after Truck 2 delivered seven scooters](docs/images/dispatch-delivery.jpg)
+In the offline replay, select **Hard** and use **Jump to incident** to see a
+recorded closure at **07:06**. Advance the clock to follow the detour.
+
+![The hard benchmark after the Central Park to Rail Station road closes](docs/images/dispatch-delivery.jpg)
 
 ### 3. Compare the planners
 
-Open **Compare planners** to evaluate Greedy and Simulated Annealing. Both use
-the same initial fleet and the same 157 requests in the built-in benchmark.
-One timeline moves both maps together. The figures under each map show results
-up to the selected time. The **By 10:00** summaries show the full-run results.
+Open **Compare planners**. Both planners use the same starting stock, vans,
+traffic and incidents. On the workday scenario they also use identical rental
+requests. The metrics under the maps follow the slider. The summaries show
+the outcome of the whole run.
 
-![Greedy and Simulated Annealing compared at 10:00 with final request and mileage totals](docs/images/compare-planners.jpg)
+Expand **Route sheets** under either planner to see the ordered van stops,
+pickup and drop-off quantities, road segments and actual travel times.
+**Makespan** is the number of minutes from the benchmark start until the
+last delivery, with **Incomplete** shown when the stock targets or queued
+work remain unfinished at the end.
+
+![The hard benchmark comparison at the end of the run with both makespans](docs/images/compare-planners.jpg)
+
+## Measured benchmark results
+
+These are actual simulator runs with seed 26. All three fixed-target
+benchmarks finished with zero scooters below target.
+
+| Benchmark | Greedy distance | Greedy makespan | Annealing distance | Annealing makespan |
+|---|---:|---:|---:|---:|
+| Easy | 3.16 km | 12 min | 3.16 km | 12 min |
+| Medium | 45.68 km | 72 min | 40.37 km | 58 min |
+| Hard | 92.02 km | 106 min | 71.38 km | 85 min |
+
+On the full workday, Greedy served **801 / 944** requests and drove **304.50
+km**. Simulated Annealing served **864 / 944** and drove **393.87 km**. In
+this run, Annealing met the opening stock targets in all four periods.
+Across seeds 26–35, Greedy averaged **84.3% served** and **373.89 km**.
+Annealing averaged **90.3% served** and **363.42 km**.
 
 ## For developers
 
-### Repository layout
-
-```text
-app.py          Streamlit entry point and replay data
-simulator.py    Rentals, truck events, and benchmark command
-planner.py      Stock targets, greedy scheduling, and Simulated Annealing
-scenario.py     Scenario loading, demand generation, and A* routing
-export_demo.py  Builds the standalone browser replay
-dashboard/      Shared dashboard markup, styles, JavaScript, and city map
-data/           Built-in morning scenario
-docs/           Generated demo and guide screenshots
-tests/          Python simulation and JavaScript replay tests
-```
-
 ### Local setup
 
-The simulator uses Python 3.12 or 3.13, Streamlit, and browser-native
-JavaScript and SVG. Run the commands from the repository root.
+Use Python 3.12 or 3.13. Run the commands from the repository root.
 
 **Windows PowerShell**
 
@@ -84,34 +95,76 @@ python3 -m venv .venv
 ./.venv/bin/python -m streamlit run app.py
 ```
 
-### Planner and benchmark
+### Model and algorithms
 
-The simulator estimates each district's stock target for the next hour and
-matches shortages to nearby areas with surplus scooters. A* finds shortest
-paths on the road graph. Greedy assigns each transfer to the truck that can
-finish first. Simulated Annealing tests other task orders and scores them on
-distance, time to delivery, and deferred scooters. Both strategies replay the
-same requests generated from `data/morning.json`.
+- **Stock targets.** The forecast estimates the largest cumulative stock draw
+  from expected rentals and returns. Each period ends with a preparation
+  window for the next period. Night dispatch prepares the next morning.
+  Charging is automatic in the model.
+- **Roads.** A* finds the earliest arrival over the road graph. A road's
+  travel time includes the traffic at the time the van passes through it.
+  The heuristic uses straight-line travel at free-flow speed. New closures
+  exclude the road from subsequent routing decisions. If a laden van has no
+  reachable route, it waits with its cargo until a route becomes available.
+- **Assignments.** Jobs carry up to ten scooters in the bundled fleet. Greedy
+  assigns the next feasible job to the van that can finish first. Simulated
+  Annealing changes job order and preferred vans, prioritizing scheduled
+  scooters, then distance, then completion time. The fleet schedule is a
+  heuristic. A* optimizes each road path for arrival time under the current
+  conditions.
+- **Simulation.** Rentals remove stock at departure and return it at arrival.
+  Vans pick up and drop off stock only at the end of handling. Unserved
+  rentals and stock shortfalls remain visible as separate metrics.
 
-Run the following with the virtual environment's Python:
+### Benchmarks and input files
 
 ```sh
-python -m unittest discover -s tests -v
+python -m simulator --suite
 python -m simulator --seed 26 --runs 10
+python -m simulator --scenario data/hard.json --output results.json
+python -m unittest discover -s tests -v
+node --test tests/test_replay.mjs
 ```
 
-Use `--scenario` to test a different JSON input. The JavaScript replay test
-runs with `node --test tests/test_replay.mjs` on Node.js 22.7 or later.
+Use Node.js 22.7 or later for the replay test. The CLI and the Streamlit
+**Load benchmark JSON** control use the same scenario format. Start with
+[the fixed-target example](data/hard.json) or [the demand-based example](data/workday.json).
 
-### Build the browser demo
+District coordinates are in kilometers. The roads are two-way district ID
+pairs. The van speed is in km/h and the handling time is in minutes.
+`start_minute` is minutes after midnight. All period, demand, traffic and
+incident times are relative to the simulation start. Traffic factors of 1 or
+higher scale the time spent on a road. Set an incident's `closed` field to
+`false` to reopen that road. Specify `targets` for a fixed-target benchmark
+or `demand` profiles for rental-driven stock targets.
+
+Use **Download benchmark results** or `--output` to export the incident
+schedule, allocations, route sheets, makespan and stock shortfalls.
+
+### Repository layout
+
+```text
+app.py          Streamlit entry point and live road controls
+scenario.py     Scenario loading, demand generation and time-dependent A*
+planner.py      Stock targets, Greedy and Simulated Annealing
+simulator.py    Rental and van events, benchmark CLI and reports
+export_demo.py  Builds the offline replay
+dashboard/      Shared dashboard with the schematic city map
+data/           Workday and fixed-target benchmark inputs
+docs/           Generated browser replay and screenshots
+tests/          Routing, simulation and replay tests
+```
+
+### Build the browser replay
 
 ```sh
 python -m export_demo
 ```
 
-This regenerates `docs/index.html` from the dashboard sources and the Python
-benchmark. Open the file directly in a browser. GitHub Pages can serve it from
-the `/docs` folder on plans that support Pages for this repository's visibility.
+This regenerates `docs/index.html` from the measured runs. To serve the
+replay with GitHub Pages, use the `main` branch and `/docs` as the publishing
+source once Pages is available for the repository. The Streamlit app needs
+a Python host to run new scenarios and recalculate arbitrary road incidents.
 [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ### References

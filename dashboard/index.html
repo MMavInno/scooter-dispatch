@@ -21,6 +21,25 @@
             <div class="time-ticks" id="time-ticks" aria-hidden="true"></div>
         </div>
         <button type="button" id="reset-button" class="secondary-button">Reset</button>
+        <div class="timeline-options">
+            <div id="period-jumps" class="period-jumps" aria-label="Jump to period"></div>
+            <label for="speed-input">Pace</label>
+            <select id="speed-input">
+                <option value="3">3 min/sec</option>
+                <option value="12" selected>12 min/sec</option>
+                <option value="30">30 min/sec</option>
+            </select>
+        </div>
+    </section>
+
+    <section class="road-controls surface" id="road-controls" aria-label="Road incidents" hidden>
+        <div class="road-actions" id="live-road-controls" hidden>
+            <label for="road-input">Road</label>
+            <select id="road-input"></select>
+            <button type="button" id="road-button" class="secondary-button">Block road</button>
+        </div>
+        <button type="button" id="jump-to-incident" class="secondary-button" hidden>Jump to incident</button>
+        <p id="incident-summary" role="status"></p>
     </section>
 
     <section id="dispatch-view" aria-label="Recommended dispatch plan">
@@ -38,13 +57,13 @@
                     <span><i class="legend-dot shortage"></i>Shortage</span>
                     <span><i class="legend-dot target"></i>On target</span>
                     <span><i class="legend-dot surplus"></i>Surplus</span>
-                    <span><i class="legend-line"></i>Truck route</span>
+                    <span><i class="legend-line"></i>Van route</span>
                 </div>
                 <div class="map-host" id="dispatch-map"></div>
                 <dl class="stats dispatch-stats">
-                    <div><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
-                    <div><dt>Missed requests</dt><dd id="dispatch-missed"></dd></div>
-                    <div><dt>Scooters on trucks</dt><dd id="dispatch-cargo"></dd></div>
+                    <div data-rental-metric><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
+                    <div><dt>Scooters below target</dt><dd id="dispatch-shortage"></dd></div>
+                    <div><dt>Scooters on vans</dt><dd id="dispatch-cargo"></dd></div>
                 </dl>
             </section>
 
@@ -52,7 +71,7 @@
                 <header class="section-header">
                     <div>
                         <h2 id="fleet-heading">Fleet &amp; deliveries</h2>
-                        <p>Follow the transfers recommended by Simulated Annealing.</p>
+                        <p>Simulated Annealing dispatch plan</p>
                     </div>
                 </header>
                 <div class="delivery-summary">
@@ -72,7 +91,7 @@
 
     <section id="comparison-view" aria-labelledby="comparison-heading" hidden>
         <header class="comparison-header surface">
-            <h2 id="comparison-heading">Morning peak benchmark</h2>
+            <h2 id="comparison-heading">Benchmark results</h2>
             <p id="comparison-context"></p>
             <p id="comparison-outcome"></p>
         </header>
@@ -81,32 +100,42 @@
             <span><i class="legend-dot shortage"></i>Shortage</span>
             <span><i class="legend-dot target"></i>On target</span>
             <span><i class="legend-dot surplus"></i>Surplus</span>
-            <span><i class="legend-line"></i>Truck route</span>
+            <span><i class="legend-line"></i>Van route</span>
         </div>
         <div class="comparison-grid">
             <section class="comparison-card surface" aria-labelledby="greedy-heading">
                 <header class="section-header">
-                    <div><h3 id="greedy-heading">Greedy baseline</h3><p>Picks the truck that can finish each delivery first.</p></div>
+                    <div><h3 id="greedy-heading">Greedy baseline</h3><p>Picks the van that can finish each delivery first.</p></div>
                 </header>
                 <p class="comparison-totals" id="greedy-final"></p>
                 <div class="map-host" id="greedy-map"></div>
                 <dl class="stats" aria-label="Greedy results at the selected time">
-                    <div><dt>Served so far</dt><dd id="greedy-served"></dd></div>
-                    <div><dt>Missed so far</dt><dd id="greedy-missed"></dd></div>
+                    <div data-rental-metric><dt>Served so far</dt><dd id="greedy-served"></dd></div>
+                    <div><dt>Below target</dt><dd id="greedy-shortage"></dd></div>
                     <div><dt>Distance so far</dt><dd id="greedy-distance"></dd></div>
                 </dl>
+                <p class="period-readiness" id="greedy-readiness" hidden></p>
+                <details class="route-sheet">
+                    <summary>Route sheets</summary>
+                    <div id="greedy-route-sheets"></div>
+                </details>
             </section>
             <section class="comparison-card surface" aria-labelledby="annealing-heading">
                 <header class="section-header">
-                    <div><h3 id="annealing-heading">Simulated Annealing</h3><p>Tests other delivery orders and keeps the best-scoring plan.</p></div>
+                    <div><h3 id="annealing-heading">Simulated Annealing</h3><p>Searches other delivery orders and van assignments.</p></div>
                 </header>
                 <p class="comparison-totals" id="annealing-final"></p>
                 <div class="map-host" id="annealing-map"></div>
                 <dl class="stats" aria-label="Simulated Annealing results at the selected time">
-                    <div><dt>Served so far</dt><dd id="annealing-served"></dd></div>
-                    <div><dt>Missed so far</dt><dd id="annealing-missed"></dd></div>
+                    <div data-rental-metric><dt>Served so far</dt><dd id="annealing-served"></dd></div>
+                    <div><dt>Below target</dt><dd id="annealing-shortage"></dd></div>
                     <div><dt>Distance so far</dt><dd id="annealing-distance"></dd></div>
                 </dl>
+                <p class="period-readiness" id="annealing-readiness" hidden></p>
+                <details class="route-sheet">
+                    <summary>Route sheets</summary>
+                    <div id="annealing-route-sheets"></div>
+                </details>
             </section>
         </div>
     </section>

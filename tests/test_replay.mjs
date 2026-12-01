@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {distanceAt, prepareRun, travelledRoads, truckAt} from "../dashboard/replay.js";
 
-test("the marker and distance follow the same road geometry without a serialized length", () => {
+test("the marker, mileage and fading trail use actual time on each road", () => {
     const districts = {
         depot: {id: "depot", name: "Depot", x: 0, y: 0},
         junction: {id: "junction", name: "Junction", x: 3, y: 0},
@@ -10,34 +10,33 @@ test("the marker and distance follow the same road geometry without a serialized
     };
     const truck = {id: "1", location: "depot"};
     const stops = [
-        {
-            truck: "1", district: "depot", action: "pickup", actual: 2,
-            departure: 0, arrival: 0, minute: 2, path: {nodes: ["depot"]},
-        },
-        {
-            truck: "1", district: "park", action: "delivery", actual: 2,
-            departure: 2, arrival: 20, minute: 22, path: {nodes: ["depot", "junction", "park"]},
-        },
+        {district: "depot", action: "pickup", start: 0, end: 2, actual: 2},
+        {district: "park", action: "delivery", start: 20, end: 22, actual: 2},
     ];
-    const run = prepareRun({plans: [{start: 0, stops}]}, [truck], districts);
-    const halfway = truckAt(truck, run.routes["1"], districts, 11);
+    const roads = [
+        {origin: "depot", destination: "junction", start: 2, end: 8, distance: 3},
+        {origin: "junction", destination: "park", start: 8, end: 20, distance: 4},
+    ];
+    const run = prepareRun({fleet: {"1": {roads, stops}}}, districts);
+    const van = run.fleet["1"];
+    const halfway = truckAt(truck, van, districts, 11);
 
-    assert.deepEqual(halfway.position, {x: 3, y: 0.5});
+    assert.deepEqual(halfway.position, {x: 3, y: 1});
     assert.equal(halfway.road.from.id, "junction");
     assert.equal(halfway.road.to.id, "park");
     assert.equal(halfway.cargo, 2);
-    assert.equal(distanceAt(run.stops, 0), 0);
-    assert.equal(distanceAt(run.stops, 11), 3.5);
-    assert.equal(distanceAt(run.stops, 20), 7);
-    assert.equal(distanceAt(run.stops, 22), 7);
-    assert.deepEqual(truckAt(truck, run.routes["1"], districts, 20).position, districts.park);
-    assert.equal(truckAt(truck, run.routes["1"], districts, 22).cargo, 0);
+    assert.equal(distanceAt(run.roads, 0), 0);
+    assert.equal(distanceAt(run.roads, 11), 4);
+    assert.equal(distanceAt(run.roads, 20), 7);
+    assert.equal(distanceAt(run.roads, 22), 7);
+    assert.deepEqual(truckAt(truck, van, districts, 20).position, districts.park);
+    assert.equal(truckAt(truck, van, districts, 22).cargo, 0);
 
-    const trail = travelledRoads(run.stops, 8, 11);
+    const trail = travelledRoads(run.roads, 6, 11);
     assert.equal(trail.length, 2);
     assert.deepEqual(trail[0][1], {x: 3, y: 0});
     assert.deepEqual(trail[1][0], {x: 3, y: 0});
     assert.deepEqual(trail[1][1], halfway.position);
-    assert.deepEqual(travelledRoads(run.stops, -8, 0), []);
-    assert.deepEqual(travelledRoads(run.stops, 20, 22), []);
+    assert.deepEqual(travelledRoads(run.roads, -8, 0), []);
+    assert.deepEqual(travelledRoads(run.roads, 20, 22), []);
 });
