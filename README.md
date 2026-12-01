@@ -86,7 +86,9 @@ On the full workday, Greedy served **801 / 944** requests and drove **304.50
 km**. Simulated Annealing served **864 / 944** and drove **393.87 km**. In
 this run, Annealing met the opening stock targets in all four periods.
 Across seeds 26–35, Greedy averaged **84.3% served** and **373.89 km**.
-Annealing averaged **90.3% served** and **363.42 km**.
+Annealing averaged **90.3% served** and **363.42 km**. It met the 10:00
+opening stock target in **6 of 10 runs**. Rail Station was below target in
+all four misses.
 
 ## For developers
 
@@ -137,6 +139,7 @@ python3 -m venv .venv
 
 ```sh
 python -m simulator --suite
+python -m simulator --all-scenarios --seed 26 --runs 10 --summary benchmark-summary.json
 python -m simulator --seed 26 --runs 10
 python -m simulator --scenario data/hard.json --output results.json
 python -m unittest discover -s tests -v
@@ -157,6 +160,10 @@ or `demand` profiles for rental-driven stock targets.
 
 Use **Download benchmark results** or `--output` to export the incident
 schedule, allocations, route sheets, makespan and stock shortfalls.
+Use `--summary` for a smaller JSON report with per-seed results, completion
+counts, average distance, and an opening-stock breakdown by district.
+Its mean makespan includes completed runs only and is null when no run
+completed. Each per-seed result keeps the district deficits as scooter counts.
 
 ### Repository layout
 
