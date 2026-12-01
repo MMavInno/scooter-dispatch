@@ -3,3 +3,6 @@
 __pycache__/
 *.py[cod]
 .streamlit/secrets.toml
+
+tools/city/node_modules/
+tools/city/city-models.glb

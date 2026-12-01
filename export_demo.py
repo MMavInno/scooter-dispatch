@@ -35,7 +35,7 @@ def main() -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scooter Dispatch</title>
 <style>
-body {{ margin: 0; background: #0a0f16; color-scheme: dark; }}
+body {{ margin: 0; background: #08090b; color-scheme: dark; }}
 .replay-container {{ max-width: 1680px; margin: auto; padding: 14px clamp(12px, 2vw, 32px) 28px; }}
 {css}
 </style>

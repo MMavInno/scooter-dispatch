@@ -1,4 +1,4 @@
-const TRUCK_COLORS = ["#4ce6dc", "#ffae6c", "#b8a0ff", "#a9e77d"];
+const TRUCK_COLORS = ["#3fd5ff", "#ffb547", "#ff6bb5", "#a5e75c"];
 const DISTRICT_TYPES = {
     housing: ["Residential area", "#95bdff", "M-9-1 0-8 9-1 M-6-3V8H6V-3 M-1 8V2H2V8"],
     transit: ["Transit hub", "#7ee9ea", "M-6 5V-5Q-6-8 0-8T6-5V5Z M-6 0H6 M-3 3H-2 M2 3H3 M-5 5-8 8 M5 5 8 8"],
@@ -10,6 +10,88 @@ const DISTRICT_TYPES = {
     district: ["District", "#8eced4", "M-6-6H6V6H-6Z M-2-2H2V2H-2Z"],
 };
 const TRAIL_WINDOWS = [[14, 8, 0.25], [8, 3, 0.56], [3, 0, 1]];
+const THEMES = [
+    ["nothing", "Nothing black", "#ff3b30", "#000000"],
+    ["indigo", "Indigo night", "#8f91ff", "#08090b"],
+    ["ocean", "Midnight ocean", "#3fd5ff", "#060b14"],
+    ["graphite", "Graphite mint", "#4fe0a2", "#0c0d0f"],
+    ["ember", "Ember", "#ff9d4d", "#0f0b09"],
+    ["daylight", "Daylight", "#5457f0", "#eef0f3"],
+];
+const BUTTON_STYLES = [["mono", "Mono"], ["glow", "Glow"], ["solid", "Solid"], ["glass", "Glass"], ["outline", "Outline"]];
+const APPEARANCE_KEY = "scooter-dispatch-appearance-v2";
+
+function readAppearance() {
+    try {
+        return JSON.parse(localStorage.getItem(APPEARANCE_KEY)) ?? {};
+    } catch {
+        return {};
+    }
+}
+
+// Colour themes and button styles are presentation only; the choice stays in this browser.
+function setupAppearance(parentElement, signal) {
+    const root = parentElement.querySelector(".dashboard");
+    const panel = parentElement.querySelector("#appearance-panel");
+    const toggle = parentElement.querySelector("#appearance-button");
+    if (!root || !panel || !toggle) return;
+    const saved = readAppearance();
+    const apply = (theme, buttons) => {
+        root.dataset.theme = theme;
+        root.dataset.buttons = buttons;
+        try {
+            localStorage.setItem(APPEARANCE_KEY, JSON.stringify({theme, buttons}));
+        } catch {
+            // Storage can be unavailable; the choice then lasts for this page only.
+        }
+        for (const option of panel.querySelectorAll("[data-theme-option]")) option.setAttribute("aria-checked", String(option.dataset.themeOption === theme));
+        for (const option of panel.querySelectorAll("[data-button-option]")) option.setAttribute("aria-checked", String(option.dataset.buttonOption === buttons));
+        window.dispatchEvent(new CustomEvent("scooter-theme"));
+    };
+    const theme = THEMES.some(([id]) => id === saved.theme) ? saved.theme : THEMES[0][0];
+    const buttons = BUTTON_STYLES.some(([id]) => id === saved.buttons) ? saved.buttons : BUTTON_STYLES[0][0];
+    parentElement.querySelector("#theme-options").replaceChildren(...THEMES.map(([id, name, accent, background]) => {
+        const option = element("button", "theme-option");
+        option.type = "button";
+        option.setAttribute("role", "radio");
+        option.dataset.themeOption = id;
+        option.style.setProperty("--swatch-accent", accent);
+        option.style.setProperty("--swatch-bg", background);
+        option.append(element("span", "theme-swatch"), element("span", "", name));
+        option.addEventListener("click", () => apply(id, root.dataset.buttons), {signal});
+        return option;
+    }));
+    parentElement.querySelector("#button-options").replaceChildren(...BUTTON_STYLES.map(([id, name]) => {
+        const option = element("button", "button-option");
+        option.type = "button";
+        option.setAttribute("role", "radio");
+        option.dataset.buttonOption = id;
+        option.dataset.preview = id;
+        option.append(element("span", "button-sample", "Play"), element("span", "", name));
+        option.addEventListener("click", () => apply(root.dataset.theme, id), {signal});
+        return option;
+    }));
+    // Feed the pointer position to the hover light on every button.
+    root.addEventListener("pointermove", event => {
+        const button = event.target.closest?.("button");
+        if (!button) return;
+        const box = button.getBoundingClientRect();
+        button.style.setProperty("--mx", event.clientX - box.left + "px");
+        button.style.setProperty("--my", event.clientY - box.top + "px");
+    }, {signal, passive: true});
+    const open = value => {
+        panel.hidden = !value;
+        toggle.setAttribute("aria-expanded", String(value));
+    };
+    toggle.addEventListener("click", () => open(panel.hidden), {signal});
+    document.addEventListener("pointerdown", event => {
+        if (!panel.hidden && !event.composedPath().some(node => node === panel || node === toggle)) open(false);
+    }, {signal});
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") open(false);
+    }, {signal});
+    apply(theme, buttons);
+}
 const mountedReplays = new WeakMap();
 
 function element(tag, className, value) {
@@ -80,7 +162,17 @@ function mapButton(mark, label, activate) {
     });
 }
 
-function createMap(host, data, districts, label, {onDistrict, onTruck} = {}) {
+function createMap(host, data, districts, label, handlers = {}) {
+    const city3d = globalThis.ScooterCity3D;
+    if (city3d?.supported()) {
+        const {normalize} = cityCamera(Object.values(districts), Boolean(handlers.onDistrict));
+        const city = city3d.create(host, data, districts, label, handlers, {
+            element, svg, mapButton, DISTRICT_TYPES, TRAIL_WINDOWS, roadKey, travelledRoads, normalize,
+        });
+        if (city) return city;
+    }
+    host.classList.remove("is-3d", "is-compact");
+    const {onDistrict, onTruck} = handlers;
     const values = Object.values(districts);
     const wide = Boolean(onDistrict);
     const camera = cityCamera(values, wide);
@@ -274,6 +366,7 @@ function renderFleet(host, plan, trucks, truckStates, districts, minute, clock, 
         const header = element("div", "truck-header");
         const badge = element("span", "truck-number", truck.id);
         badge.style.backgroundColor = truck.color;
+        badge.style.setProperty("--van", truck.color);
         badge.setAttribute("aria-hidden", "true");
         const description = element("div");
         description.append(element("h3", "", "Van " + truck.id), element("p", "truck-status", state.status));
@@ -371,6 +464,8 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     const controller = new AbortController();
     const listen = (id, event, handler) => byId(id).addEventListener(event, handler, {signal: controller.signal});
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setupAppearance(parentElement, controller.signal);
+    byId("pillar-key").hidden = !byId("dispatch-map").classList.contains("is-3d");
 
     let minute = data.position?.minute ?? 0;
     let compare = Boolean(data.position?.compare);
@@ -403,6 +498,13 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
         return button;
     });
     byId("period-jumps").replaceChildren(...periodButtons);
+    byId("period-bands").replaceChildren(...data.periods.map(period => {
+        const band = element("span", "period-band");
+        band.dataset.period = period.name.toLowerCase();
+        band.style.left = (period.start / data.duration) * 100 + "%";
+        band.style.width = ((period.end - period.start) / data.duration) * 100 + "%";
+        return band;
+    }));
     byId("period-jumps").hidden = !periodButtons.length;
 
     const truckFilters = [{id: null, label: "All vans"}, ...trucks.map(truck => ({...truck, label: "Van " + truck.id}))]
@@ -412,6 +514,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
             if (color) {
                 const dot = element("i", "van-dot");
                 dot.style.backgroundColor = color;
+                dot.style.color = color;
                 dot.setAttribute("aria-hidden", "true");
                 button.prepend(dot);
             }
@@ -531,6 +634,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
 
     function render() {
         timeline.value = minute;
+        timeline.style.setProperty("--fill", (minute / data.duration) * 100 + "%");
         const time = clock(minute, true);
         timeline.setAttribute("aria-valuetext", time + (data.start + minute >= 1440 ? " next day" : ""));
         set("clock", time);
@@ -579,6 +683,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
         if (playback !== null) cancelAnimationFrame(playback);
         playback = null;
         previousAnimationTime = undefined;
+        parentElement.querySelector(".dashboard")?.classList.remove("is-playing");
         playButton.textContent = minute === data.duration ? "Replay" : "Play";
     }
 
@@ -601,6 +706,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     function play() {
         if (minute === data.duration) minute = 0;
         playButton.textContent = "Pause";
+        parentElement.querySelector(".dashboard")?.classList.add("is-playing");
         playback = requestAnimationFrame(advance);
     }
 
@@ -634,6 +740,11 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
         }
         byId("dispatch-button").setAttribute("aria-pressed", String(!compare));
         byId("compare-button").setAttribute("aria-pressed", String(compare));
+        const active = byId(compare ? "compare-button" : "dispatch-button");
+        const viewSwitch = active.parentElement;
+        viewSwitch.style.setProperty("--pill-x", active.offsetLeft + "px");
+        viewSwitch.style.setProperty("--pill-w", active.offsetWidth + "px");
+        viewSwitch.classList.toggle("has-pill", active.offsetWidth > 0);
         render();
     }
 
@@ -678,6 +789,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     }
     const cleanup = () => {
         controller.abort();
+        for (const view of Object.values(views)) view.dispose?.();
         if (playback !== null) cancelAnimationFrame(playback);
         if (mountedReplays.get(parentElement) === cleanup) mountedReplays.delete(parentElement);
     };

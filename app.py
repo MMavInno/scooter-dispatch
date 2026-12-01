@@ -50,8 +50,9 @@ def dashboard_markup() -> str:
 
 
 def dashboard_script() -> str:
-    """Load the city renderer and simulation replay as one frontend module."""
-    return "\n".join((FRONTEND / name).read_text(encoding="utf-8") for name in ("city.js", "replay.js"))
+    """Load the 3D city bundle, the flat fallback map and the replay as one frontend module."""
+    names = ("vendor/fonts.js", "vendor/city3d.bundle.js", "city.js", "replay.js")
+    return "\n".join((FRONTEND / name).read_text(encoding="utf-8") for name in names)
 
 
 def closure_demo(scenario: Scenario, affected: Simulation) -> dict | None:

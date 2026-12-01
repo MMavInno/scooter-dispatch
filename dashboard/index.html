@@ -14,19 +14,49 @@
                 <button type="button" id="compare-button" aria-pressed="false" aria-controls="comparison-view">Compare planners</button>
             </nav>
             <button type="button" id="replay-closure" class="primary-button closure-button" hidden>Replay 07:06 closure</button>
+            <div class="appearance">
+                <button type="button" id="appearance-button" class="secondary-button icon-button" aria-expanded="false" aria-controls="appearance-panel" aria-label="Appearance">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14z"/></svg><span>Style</span>
+                </button>
+                <div class="appearance-panel" id="appearance-panel" hidden>
+                    <p class="appearance-title">Colour theme</p>
+                    <div class="theme-options" id="theme-options" role="radiogroup" aria-label="Colour theme"></div>
+                    <p class="appearance-title">Button style</p>
+                    <div class="button-options" id="button-options" role="radiogroup" aria-label="Button style"></div>
+                </div>
+            </div>
         </div>
     </header>
 
     <div class="dispatch-workspace" id="dispatch-workspace">
         <section id="dispatch-view" class="map-card surface" aria-labelledby="city-heading">
-            <div class="city-stage">
-                <div class="map-host" id="dispatch-map"></div>
-                <header class="city-heading">
+            <div class="map-main">
+                <div class="city-stage">
+                    <div class="map-host" id="dispatch-map"></div>
+                </div>
+                <div class="map-legend" aria-label="Map legend">
+                    <span><i class="legend-dot shortage"></i>Shortage</span>
+                    <span><i class="legend-dot target"></i>On target</span>
+                    <span><i class="legend-dot surplus"></i>Surplus</span>
+                    <span><i class="legend-line"></i>Planned route</span>
+                    <span><i class="legend-line trail"></i>Van trail</span>
+                    <span id="pillar-key" hidden><i class="legend-pillar"></i>Column height = scooters available</span>
+                    <span id="closure-key" hidden><i class="legend-line closure"></i>Closed road</span>
+                    <span id="detour-key" hidden><i class="legend-line detour"></i>Detour</span>
+                </div>
+            </div>
+            <aside class="map-rail" aria-labelledby="map-fleet-heading">
+                <header class="city-heading rail-block">
                     <p class="scenario-period" id="scenario-period"></p>
                     <h2 id="city-heading">Dispatch map</h2>
                     <p id="plan-period"></p>
                 </header>
-                <aside class="map-overlay" aria-labelledby="map-fleet-heading">
+                <dl class="stats dispatch-stats rail-block">
+                    <div data-rental-metric><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
+                    <div><dt>Below target</dt><dd id="dispatch-shortage"></dd></div>
+                    <div><dt>On vans</dt><dd id="dispatch-cargo"></dd></div>
+                </dl>
+                <div class="map-overlay rail-block">
                     <div class="overlay-heading">
                         <h3 id="map-fleet-heading">Fleet tracking</h3>
                         <span class="planner-label">Annealing</span>
@@ -42,23 +72,8 @@
                         <div><dt>Detour ETA</dt><dd id="detour-eta"></dd></div>
                         <div><dt>Delay</dt><dd id="eta-change"></dd></div>
                     </dl>
-                </aside>
-            </div>
-            <div class="map-legend" aria-label="Map legend">
-                <span>Scooters available / target</span>
-                <span><i class="legend-dot shortage"></i>Shortage</span>
-                <span><i class="legend-dot target"></i>On target</span>
-                <span><i class="legend-dot surplus"></i>Surplus</span>
-                <span><i class="legend-line"></i>Planned route</span>
-                <span><i class="legend-line trail"></i>Van trail</span>
-                <span id="closure-key" hidden><i class="legend-line closure"></i>Closed road</span>
-                <span id="detour-key" hidden><i class="legend-line detour"></i>Detour</span>
-            </div>
-            <dl class="stats dispatch-stats">
-                <div data-rental-metric><dt>Trips served</dt><dd id="dispatch-served"></dd></div>
-                <div><dt>Scooters below target</dt><dd id="dispatch-shortage"></dd></div>
-                <div><dt>Scooters on vans</dt><dd id="dispatch-cargo"></dd></div>
-            </dl>
+                </div>
+            </aside>
         </section>
 
         <section class="timeline surface" aria-label="Simulation playback">
@@ -68,6 +83,7 @@
             </div>
             <button type="button" id="play-button" class="primary-button">Play</button>
             <div class="timeline-track">
+                <div class="period-bands" id="period-bands" aria-hidden="true"></div>
                 <input id="timeline-input" type="range" min="0" value="0" step="0.05">
                 <div class="time-ticks" id="time-ticks" aria-hidden="true"></div>
             </div>
