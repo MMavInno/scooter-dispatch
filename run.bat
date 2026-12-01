@@ -47,7 +47,7 @@ pause
 exit /b 1
 
 :check_deps
-".venv\Scripts\python.exe" -c "import streamlit, plotly" >nul 2>&1
+".venv\Scripts\python.exe" -c "from streamlit.components.v2 import component" >nul 2>&1
 if errorlevel 1 (
     echo Installing dependencies from requirements.txt...
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt

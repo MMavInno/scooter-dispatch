@@ -81,6 +81,9 @@ Use Python 3.12 or 3.13. Run the commands from the repository root.
 
 **Windows PowerShell**
 
+On Windows, double-click [run.bat](run.bat) for setup and launch, or run the
+commands below.
+
 ```powershell
 python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
