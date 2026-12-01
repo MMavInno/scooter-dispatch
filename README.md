@@ -182,10 +182,20 @@ tests/          Routing, simulation and replay tests
 python -m export_demo
 ```
 
-This regenerates `docs/index.html` from the measured runs. To serve the
-replay with GitHub Pages, use the `main` branch and `/docs` as the publishing
-source once Pages is available for the repository. The Streamlit app needs
-a Python host to run new scenarios and recalculate arbitrary road incidents.
+This regenerates `docs/index.html` from the measured runs.
+
+### Publish the browser demo
+
+After the hackathon submission deadline, make the repository public and select
+**Settings → Pages → Source → GitHub Actions**. In the **Actions** tab, run
+**Publish browser demo** from `main` for the first deployment. The GitHub
+Pages settings show the published URL when the deployment succeeds.
+
+The workflow rebuilds the demo from the source and benchmark inputs after
+every push to `main`. While the repository is private, Actions verifies
+the build. The published demo replays the bundled scenarios and the recorded
+road closure. The Streamlit app needs a Python host to run custom scenarios
+and recalculate new road incidents.
 [GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ### References
