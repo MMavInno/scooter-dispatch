@@ -44,12 +44,8 @@
 .map-host { background: var(--map); margin: 0 .75rem; border: 1px solid #d5e0dc; border-radius: 10px; overflow: hidden; }
 .map-host svg { display: block; width: 100%; height: auto; }
 .map-host .city-basemap, .map-host .road, .map-host .route { pointer-events: none; }
-.map-host .road { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.map-host .road-edge { stroke: #a7b6af; stroke-width: 6; }
-.map-host .road-surface { stroke: #fffef9; stroke-width: 4; }
-.map-host .planned-route { opacity: .72; stroke-width: 2.6; stroke-dasharray: 5 6; }
-.map-host .travel-trail { stroke-width: 5.5; }
-.map-host .route { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map-host .road { fill: none; stroke: #fafbf7; stroke-width: 4.3; stroke-linecap: round; stroke-linejoin: round; }
+.map-host .route { fill: none; stroke-width: 3.5; stroke-dasharray: 5 9; }
 .map-host text { font-family: "Inter", "Segoe UI", sans-serif; text-anchor: middle; }
 .map-host .river-name { fill: #548091; font-size: 15px; font-weight: 560; letter-spacing: .12em; }
 .map-host .district-name { fill: #243a40; font-size: 18px; font-weight: 730; paint-order: stroke; stroke: #f8faf2; stroke-width: 4px; stroke-linejoin: round; }
@@ -78,8 +74,6 @@
 .legend-dot.target { background: var(--target); }
 .legend-dot.surplus { background: var(--surplus); }
 .legend-line { display: inline-block; width: .9rem; border-top: 2px dashed #56727e; }
-.legend-line.road { border: 1px solid #a7b6af; height: 4px; background: #fffef9; border-radius: 2px; }
-.legend-line.recent { border: 0; height: 3px; background: linear-gradient(90deg, #56727e45, #56727e); border-radius: 2px; }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .75rem 1.05rem; gap: .65rem; }
 .dispatch-stats { border-top: 1px solid var(--border); }

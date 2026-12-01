@@ -47,13 +47,18 @@ def dashboard_data(scenario: Scenario) -> dict:
     }
 
 
-def main() -> None:
-    st.set_page_config(page_title="Scooter Dispatch", layout="wide")
+def dashboard_markup() -> str:
+    """Load the view shared by Streamlit and the standalone demo."""
     basemap = (FRONTEND / "basemap.svg").read_text(encoding="utf-8")
     markup = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    return f'<template id="city-basemap">{basemap}</template>{markup}'
+
+
+def main() -> None:
+    st.set_page_config(page_title="Scooter Dispatch", layout="wide")
     dashboard = st.components.v2.component(
         "scooter_dispatch",
-        html=f'<template id="city-basemap">{basemap}</template>{markup}',
+        html=dashboard_markup(),
         css=(FRONTEND / "style.css").read_text(encoding="utf-8"),
         js=(FRONTEND / "replay.js").read_text(encoding="utf-8"),
     )

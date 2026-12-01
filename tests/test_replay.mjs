@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {distanceAt, prepareRun, travelledRoads, truckAt} from "../dashboard/replay.js";
+import {distanceAt, prepareRun, truckAt} from "../dashboard/replay.js";
 
 test("the marker and distance follow the same road geometry without a serialized length", () => {
     const districts = {
@@ -32,12 +32,4 @@ test("the marker and distance follow the same road geometry without a serialized
     assert.equal(distanceAt(run.stops, 22), 7);
     assert.deepEqual(truckAt(truck, run.routes["1"], districts, 20).position, districts.park);
     assert.equal(truckAt(truck, run.routes["1"], districts, 22).cargo, 0);
-
-    const trail = travelledRoads(run.stops, 8, 11);
-    assert.equal(trail.length, 2);
-    assert.deepEqual(trail[0][1], {x: 3, y: 0});
-    assert.deepEqual(trail[1][0], {x: 3, y: 0});
-    assert.deepEqual(trail[1][1], halfway.position);
-    assert.deepEqual(travelledRoads(run.stops, -8, 0), []);
-    assert.deepEqual(travelledRoads(run.stops, 20, 22), []);
 });

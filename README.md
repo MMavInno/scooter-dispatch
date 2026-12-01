@@ -1,15 +1,73 @@
 # Scooter Dispatch
 
-Scooter Dispatch rebalances a shared scooter fleet during the morning peak
-from 07:00 to 10:00 in a simulated city with seven districts, a service depot,
-and two trucks. The dashboard shows scooter shortages, planned routes, and the
-effect of deliveries on available stock.
+A browser dashboard for rebalancing shared scooters in a simulated city. Follow
+two trucks through the 07:00–10:00 morning peak and compare two routing strategies
+on the same rental requests.
 
-## Run locally
+## Try the demo
 
-Use Python 3.12 or 3.13. Run the commands from the repository root.
+Open the [standalone browser demo](docs/index.html) on GitHub, choose **Download raw
+file**, then open the downloaded HTML file in a browser. It contains the built-in
+morning replay and works offline. For the Python simulator and local setup, see
+[For developers](#for-developers).
 
-### Windows PowerShell
+## How to use the dashboard
+
+### 1. Read the dispatch plan
+
+Open **Dispatch** to follow the recommended Simulated Annealing plan. The
+**Next delivery** card tells you which truck is due to arrive, where, and when.
+Dashed lines show each truck's route in the current planning window. Select a
+district marker to see its stock and deliveries.
+
+A label such as **6 / 22** means **6 scooters available now / 22 scooters
+targeted for the current planning window**. This district is 16 scooters below
+its target. The target accounts for expected departures, expected returns, and
+the reserve. The stock color shows shortage, on target, or surplus.
+
+![Dispatch at 07:00 with North Housing's stock at six of a target of twenty-two and a delivery due at 07:12](docs/images/dispatch-start.jpg)
+
+### 2. Follow a delivery
+
+Select **Play** to replay the morning or drag the timeline to a specific time.
+Try **07:12** with **North Housing** selected. The district details record that
+Truck 2 delivered seven scooters. The stock figure also reflects any rentals
+and returns that occurred before the selected time. Select **Reset** to start
+again at 07:00.
+
+![North Housing selected at 07:12 after Truck 2 delivered seven scooters](docs/images/dispatch-delivery.jpg)
+
+### 3. Compare the planners
+
+Open **Compare planners** to evaluate Greedy and Simulated Annealing. Both use
+the same initial fleet and the same 157 requests in the built-in benchmark.
+One timeline moves both maps together. The figures under each map show results
+up to the selected time. The **By 10:00** summaries show the full-run results.
+
+![Greedy and Simulated Annealing compared at 10:00 with final request and mileage totals](docs/images/compare-planners.jpg)
+
+## For developers
+
+### Repository layout
+
+```text
+app.py          Streamlit entry point and replay data
+simulator.py    Rentals, truck events, and benchmark command
+planner.py      Stock targets, greedy scheduling, and Simulated Annealing
+scenario.py     Scenario loading, demand generation, and A* routing
+export_demo.py  Builds the standalone browser replay
+dashboard/      Shared dashboard markup, styles, JavaScript, and city map
+data/           Built-in morning scenario
+docs/           Generated demo and guide screenshots
+tests/          Python simulation and JavaScript replay tests
+```
+
+### Local setup
+
+The simulator uses Python 3.12 or 3.13, Streamlit, and browser-native
+JavaScript and SVG. Run the commands from the repository root.
+
+**Windows PowerShell**
 
 ```powershell
 python -m venv .venv
@@ -17,7 +75,7 @@ python -m venv .venv
 & .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-### macOS and Linux
+**macOS and Linux**
 
 ```sh
 python3 -m venv .venv
@@ -25,72 +83,37 @@ python3 -m venv .venv
 ./.venv/bin/python -m streamlit run app.py
 ```
 
-## Use the dashboard
+### Planner and benchmark
 
-- **Dispatch** is the operator's view of the recommended Simulated Annealing
-  plan. Start with **Next delivery**, then use the fleet cards to see the
-  truck's current road, load, destination, and other assigned deliveries.
-- The map uses icons for district types and color for stock status. Each
-  stock label shows available scooters and the forecast target. Dashes
-  show the current plan. A fading trail shows the roads driven in the last
-  eight simulated minutes. The arrow shows the truck's position and direction.
-  Select a district to see its stock and the deliveries in the current plan.
-  The map draws on deck.gl's [TripsLayer](https://deck.gl/docs/api-reference/geo-layers/trips-layer)
-  and works offline with the built-in scenario.
-- The illustrated city backdrop uses the visual hierarchy of a light
-  basemap, inspired by [CARTO](https://docs.carto.com/carto-user-manual/maps/basemaps)
-  and the [Mapbox map design guide](https://www.mapbox.com/insights/map-design-process).
-  Buildings, local streets, parks, and the river provide context for the
-  fictional city. Only the roads identified in the legend as **Routing road**
-  are used by the planners.
-- **Play** runs the replay. Drag the timeline to inspect a moment, or select
-  **Reset** to return to the start.
-- **Compare planners** shows both runs side by side at the same time. The
-  morning peak benchmark reports the share of requests served and total
-  truck distance. The figures under each map show results up to the selected time.
+The simulator estimates each district's stock target for the next hour and
+matches shortages to nearby areas with surplus scooters. A* finds shortest
+paths on the road graph. Greedy assigns each transfer to the truck that can
+finish first. Simulated Annealing tests other task orders and scores them on
+distance, time to delivery, and deferred scooters. Both strategies replay the
+same requests generated from `data/morning.json`.
 
-## How the planner works
-
-1. **Forecast.** Estimate departures and returns in the next hour. The stock
-   target includes the expected net demand and the district reserve.
-2. **Rebalance.** Prioritize the largest shortages and find the nearest district
-   with a surplus. Limit each transfer to a truck's capacity.
-3. **Route.** A* uses straight-line distance as a heuristic to find paths
-   through the road network. The greedy planner assigns each job to the truck
-   that can complete it earliest.
-4. **Improve.** Simulated Annealing tries different job orders and recomputes
-   the truck assignments. The score combines distance, delivery delay
-   weighted by load, and a penalty for scooters that cannot be delivered
-   within the planning window.
-5. **Replay.** Execute rentals and truck stops on one clock. Scooters become
-   available after rental return or unloading. A request is missed when the
-   origin has no available scooters at departure.
-
-The A* and Simulated Annealing implementations draw on Week 6 of Introduction
-to Artificial Intelligence at Innopolis University.
-
-## Reproduce the experiment
-
-The scenario is in `data/morning.json`. Coordinates are in kilometers and
-event times are in minutes from the start. The demand profile gives the
-expected number of trips for each origin, destination, and time window. The
-generator samples departure times with a fixed seed. Both planners replay the
-same synthetic requests from the same initial stock and fleet positions.
-
-Run the following with your virtual environment's Python:
+Run the following with the virtual environment's Python:
 
 ```sh
 python -m unittest discover -s tests -v
 python -m simulator --seed 26 --runs 10
 ```
 
-The browser's movement and distance calculation can also be tested with
-`node --test tests/test_replay.mjs` on Node.js 22.7 or later.
+Use `--scenario` to test a different JSON input. The JavaScript replay test
+runs with `node --test tests/test_replay.mjs` on Node.js 22.7 or later.
 
-Pass `--scenario` to use another scenario JSON file. The simulator calculates
-the share of requests served and total truck distance for each run.
+### Build the browser demo
 
-The simulation runs in Python. Its recorded events and stock snapshots are
-sent to the browser once. The replay uses the same road segments to interpolate
-truck positions and calculate distance traveled. The clock displays seconds
-to make changes within a minute visible while scrubbing.
+```sh
+python -m export_demo
+```
+
+This regenerates `docs/index.html` from the dashboard sources and the Python
+benchmark. Open the file directly in a browser. GitHub Pages can serve it from
+the `/docs` folder on plans that support Pages for this repository's visibility.
+[GitHub Pages publishing sources](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+### References
+
+- **A\* and Simulated Annealing** — Week 6 of Introduction to Artificial Intelligence at Innopolis University.
+- **City map** — Original schematic artwork informed by [CARTO Basemaps](https://docs.carto.com/carto-user-manual/maps/basemaps) and the [Mapbox map design guide](https://www.mapbox.com/insights/map-design-process).
