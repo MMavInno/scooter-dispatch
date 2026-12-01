@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 
 from planner import build_plan
-from scenario import DATA, City, District, Incident, Traffic, generate_requests, load_scenario, road_key
+from scenario import DATA, City, District, Incident, Traffic, generate_requests, load_scenario, parse_scenario, road_key
 from simulator import BENCHMARKS, benchmark_report, compare_strategies
 
 
@@ -132,6 +132,18 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(recovered.final.inventory, scenario.targets)
         self.assertEqual(recovered.vans["2"].drives[0].start, 30)
         self.assertEqual(recovered.makespan, 40)
+
+    def test_parse_scenario_rejects_negative_start_and_unknown_fields(self):
+        import json
+        base = json.loads((DATA / "easy.json").read_text(encoding="utf-8"))
+        for mutate in (
+            lambda d: d.__setitem__("start_minute", -10),
+            lambda d: d.__setitem__("unknown_field", 123),
+        ):
+            payload = json.loads(json.dumps(base))
+            mutate(payload)
+            with self.assertRaises(ValueError):
+                parse_scenario(json.dumps(payload))
 
 
 if __name__ == "__main__":

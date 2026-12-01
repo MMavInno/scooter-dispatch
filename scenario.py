@@ -212,6 +212,22 @@ def parse_scenario(content: str | bytes) -> Scenario:
         for entry in data.pop("incidents", [])
     )
     data.setdefault("name", "Custom scenario")
+    allowed_fields = {
+        "name",
+        "start_minute",
+        "duration",
+        "planning_interval",
+        "truck_speed",
+        "service_minutes",
+        "seed",
+        "targets",
+        "next_morning",
+    }
+    unknown_fields = set(data) - allowed_fields
+    if unknown_fields:
+        raise ValueError(f"Unknown scenario fields: {', '.join(sorted(unknown_fields))}")
+    if data["start_minute"] < 0:
+        raise ValueError("Start minute must be nonnegative")
     if not 0 < duration <= 1440 or min(
         data["planning_interval"], data["service_minutes"], data["truck_speed"],
     ) <= 0:
