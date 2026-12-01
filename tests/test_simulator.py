@@ -43,6 +43,20 @@ class RoutingTests(unittest.TestCase):
             self.assertLessEqual(stop.order.quantity, 10)
             self.assertLessEqual(stop.minute, scenario.duration)
 
+    def test_build_plan_handles_zero_trucks_and_rejects_unknown_strategy(self):
+        scenario = load_scenario(DATA / "easy.json")
+        inventory = {district.id: district.scooters for district in scenario.city.districts.values()}
+        empty_plan = build_plan(
+            scenario, inventory, (), 0, scenario.duration, scenario.targets,
+            "annealing", scenario.seed, frozenset(),
+        )
+        self.assertEqual(empty_plan.stops, ())
+        with self.assertRaises(ValueError):
+            build_plan(
+                scenario, inventory, scenario.trucks, 0, scenario.duration, scenario.targets,
+                "invalid", scenario.seed, frozenset(),
+            )
+
 
 class SimulationTests(unittest.TestCase):
     def test_workday_replays_shared_demand_and_preserves_every_scooter(self):
