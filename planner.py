@@ -2,9 +2,13 @@
 
 import math
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import combinations
 
 from scenario import Road, RoadPath, Scenario, Truck
+
+
+SEARCH_STEPS = 160
 
 
 @dataclass(frozen=True)
@@ -171,7 +175,7 @@ def build_plan(
     minute: int, end: int, targets: dict[str, int], strategy: str, seed: int,
     blocked: frozenset[Road],
 ) -> Plan:
-    """Start with Greedy, then anneal over job order and preferred van."""
+    """Anneal the greedy schedule and try new depot assignments for missed loads."""
     if strategy not in ("greedy", "annealing"):
         raise ValueError(f"Unknown strategy: {strategy}")
     if not trucks:
@@ -186,7 +190,7 @@ def build_plan(
 
     random_source = random.Random(seed)
     temperature = 6.0
-    for _ in range(160):
+    for _ in range(SEARCH_STEPS):
         candidate_order = order.copy()
         candidate_preferences = preferences.copy()
         if len(order) > 1 and random_source.random() < 0.65:
@@ -209,4 +213,26 @@ def build_plan(
         if difference <= 0 or random_source.random() < math.exp(-difference / temperature):
             order, preferences, score = candidate_order, candidate_preferences, candidate_score
         temperature *= 0.97
+
+    if best.score[0] == 0:
+        return best
+
+    # Retry missed work with a different depot-to-district assignment.
+    # Exchanging equal loads preserves the totals at both ends.
+    initial_order = list(range(len(transfers)))
+    trials = 0
+    for i, j in combinations(initial_order, 2):
+        left, right = transfers[i], transfers[j]
+        if (left.quantity != right.quantity or left.origin == right.origin
+                or left.destination == right.destination):
+            continue
+        candidate = transfers.copy()
+        candidate[i] = replace(left, destination=right.destination)
+        candidate[j] = replace(right, destination=left.destination)
+        stops, score = schedule_transfers(scenario, trucks, candidate, initial_order, {}, minute, end, blocked)
+        if score < best.score:
+            best = Plan(targets, stops, score)
+        trials += 1
+        if trials == SEARCH_STEPS:
+            break
     return best
