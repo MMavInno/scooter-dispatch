@@ -2,6 +2,32 @@
 setlocal
 cd /d "%~dp0"
 
+if /i "%~1"=="--offline" goto prepare
+if not exist ".git" goto prepare
+where git.exe >nul 2>&1
+if errorlevel 1 goto prepare
+
+for /f "delims=" %%B in ('git branch --show-current 2^>nul') do if "%%B"=="main" (
+    git diff --quiet --
+    if errorlevel 1 goto local_changes
+    git diff --cached --quiet --
+    if errorlevel 1 goto local_changes
+
+    echo Checking GitHub for updates...
+    set "GIT_TERMINAL_PROMPT=0"
+    git -c credential.interactive=never -c http.lowSpeedTime=8 -c http.lowSpeedLimit=100 pull --ff-only origin main
+    if errorlevel 1 echo Update unavailable. Starting the local copy.
+
+    rem Re-enter after pulling in case the update changed this file.
+    call "%~f0" --offline
+    exit /b
+)
+goto prepare
+
+:local_changes
+echo Local changes detected. Starting the local copy.
+
+:prepare
 if exist ".venv\Scripts\python.exe" goto check_deps
 
 echo Creating virtual environment .venv...
