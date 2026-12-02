@@ -99,6 +99,16 @@ def dashboard_script() -> str:
     return "\n".join((FRONTEND / name).read_text(encoding="utf-8") for name in names)
 
 
+@st.cache_data
+def dashboard_assets() -> tuple[str, str, str]:
+    """Cache static frontend HTML, CSS, and JS across Streamlit reruns."""
+    return (
+        dashboard_markup(),
+        (FRONTEND / "style.css").read_text(encoding="utf-8"),
+        dashboard_script(),
+    )
+
+
 def closure_demo(scenario: Scenario, affected: Simulation) -> dict | None:
     """Compare the first affected delivery with the same run on open roads."""
     closure = next((event for event in scenario.incidents if event.closed), None)
@@ -238,11 +248,12 @@ def main() -> None:
         mime="application/json",
         on_click="ignore",
     )
+    html, css, js = dashboard_assets()
     dashboard = st.components.v2.component(
         "scooter_dispatch",
-        html=dashboard_markup(),
-        css=(FRONTEND / "style.css").read_text(encoding="utf-8"),
-        js=dashboard_script(),
+        html=html,
+        css=css,
+        js=js,
     )
     dashboard(
         data=data,

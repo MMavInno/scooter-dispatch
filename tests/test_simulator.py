@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from planner import build_plan
-from scenario import DATA, City, District, Incident, Traffic, generate_requests, load_scenario, road_key
+from scenario import DATA, City, District, Incident, Traffic, generate_requests, load_scenario, parse_scenario, road_key
 from simulator import BENCHMARKS, benchmark_report, compare_strategies
 
 
@@ -47,6 +47,32 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(stop.minute - stop.arrival, scenario.service_minutes)
             self.assertLessEqual(stop.order.quantity, 10)
             self.assertLessEqual(stop.minute, scenario.duration)
+
+    def test_build_plan_handles_zero_trucks_and_rejects_unknown_strategy(self):
+        scenario = load_scenario(DATA / "easy.json")
+        inventory = {district.id: district.scooters for district in scenario.city.districts.values()}
+        empty_plan = build_plan(
+            scenario, inventory, (), 0, scenario.duration, scenario.targets,
+            "annealing", scenario.seed, frozenset(),
+        )
+        self.assertEqual(empty_plan.stops, ())
+        with self.assertRaises(ValueError):
+            build_plan(
+                scenario, inventory, scenario.trucks, 0, scenario.duration, scenario.targets,
+                "invalid", scenario.seed, frozenset(),
+            )
+
+    def test_parse_scenario_rejects_negative_start_and_unknown_fields(self):
+        base = json.loads((DATA / "easy.json").read_text(encoding="utf-8"))
+        for mutate in (
+            lambda d: d.__setitem__("start_minute", -10),
+            lambda d: d.__setitem__("unknown_field", 123),
+            lambda d: d.__setitem__("minute_ticks", 0),
+        ):
+            payload = json.loads(json.dumps(base))
+            mutate(payload)
+            with self.assertRaises(ValueError):
+                parse_scenario(json.dumps(payload))
 
 
 class SimulationTests(unittest.TestCase):
