@@ -33,7 +33,7 @@ def ride_paths(scenario: Scenario, simulations: dict[str, Simulation]) -> dict[s
     """Road path for every origin and destination pair that customers ride, for drawing the trips."""
     pairs = {(ride[2], ride[3]) for simulation in simulations.values() for ride in simulation.rides}
     paths = {}
-    for origin, destination in pairs:
+    for origin, destination in sorted(pairs):
         path = scenario.city.shortest_path(origin, destination, 0)
         paths[origin + "|" + destination] = list(path.nodes) if path else [origin, destination]
     return paths
