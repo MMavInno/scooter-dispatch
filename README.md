@@ -1,11 +1,12 @@
 # Scooter Dispatch
 
-![Scooter Dispatch icon](docs/images/app-icon.webp)
-
+<img src="docs/images/app-icon.webp" alt="Scooter Dispatch icon" width="96" align="left">
 A dispatcher dashboard for shared scooters. Pick a benchmark from the start
 menu, watch the vans rebalance a 3D city, close roads while they drive, and
 compare Greedy and Simulated Annealing on the same inputs. Every shared
 benchmark route is checked by the shared benchmark's own evaluator.
+
+<br clear="left">
 
 ![The workday city in the morning: vans on their routes, scooters parked at each district and the dispatch rail on the right](docs/images/dispatch-day.jpg)
 
