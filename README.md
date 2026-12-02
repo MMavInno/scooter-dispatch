@@ -334,6 +334,6 @@ Introduction to Artificial Intelligence Hackathon · Innopolis University
 |---|---|---|
 | **Marat Mavlanov**<br>Lead Developer | Core logic, algorithms and simulator | [m.mavlanov@innopolis.university](mailto:m.mavlanov@innopolis.university) |
 | **Maksim Bodulev**<br>Frontend Developer | 3D UI, slides and map optimization | [m.bodulev@innopolis.university](mailto:m.bodulev@innopolis.university) |
-| **S. Stanko**<br>Software Developer | Windows launcher and Simulated Annealing PR | [s.stanko@innopolis.university](mailto:s.stanko@innopolis.university) |
+| **Svyatoslav Stanko**<br>Software Developer | Windows launcher and Simulated Annealing PR | [s.stanko@innopolis.university](mailto:s.stanko@innopolis.university) |
 | **David Danielian**<br>Frontend Developer | Map redesign, CLI and GitHub repository | [d.danielian@innopolis.university](mailto:d.danielian@innopolis.university) |
 | **Mikhail Petrunin**<br>Software Developer | Depot reassignment PR | [m.petrunin@innopolis.university](mailto:m.petrunin@innopolis.university) |
