@@ -29,6 +29,16 @@ def display_length(scenario: Scenario, simulations: dict[str, Simulation], incid
     return min(scenario.duration, last + 6 * scenario.minute_ticks)
 
 
+def ride_paths(scenario: Scenario, simulations: dict[str, Simulation]) -> dict[str, list[str]]:
+    """Road path for every origin and destination pair that customers ride, for drawing the trips."""
+    pairs = {(ride[2], ride[3]) for simulation in simulations.values() for ride in simulation.rides}
+    paths = {}
+    for origin, destination in pairs:
+        path = scenario.city.shortest_path(origin, destination, 0)
+        paths[origin + "|" + destination] = list(path.nodes) if path else [origin, destination]
+    return paths
+
+
 def verified(case: dict | None, simulations: dict[str, Simulation]) -> dict | None:
     """Score both planners and the shared greedy with the shared benchmark's own evaluator."""
     if case is None:
@@ -70,9 +80,11 @@ def dashboard_data(
                 "plans": [{"start": minute, **asdict(plan)} for minute, plan in simulation.plans.items() if minute <= length],
                 "fleet": simulation.route_sheet(),
                 "results": simulation.results(),
+                "rides": [list(ride) for ride in simulation.rides if ride[0] <= length],
             }
             for strategy, simulation in simulations.items()
         },
+        "ridePaths": ride_paths(scenario, simulations),
     }
 
 

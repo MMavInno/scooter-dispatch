@@ -643,6 +643,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
             plan,
             fleet: run.fleet,
             trucks: trucks.map(truck => truckAt(truck, run.fleet[truck.id], districts, minute, plan.waiting.includes(truck.id))),
+            rides: run.rides || [],
             blocked,
             minute,
         };

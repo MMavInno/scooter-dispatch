@@ -159,6 +159,7 @@ class Simulation:
     makespan: int | None
     last_delivery: int | None
     readiness: list[dict]
+    rides: list[tuple[int, int, str, str]] = field(default_factory=list)  # served rentals: departure, arrival, from, to
 
     @property
     def final(self) -> Snapshot:
@@ -229,6 +230,7 @@ def simulate(
 
     history = []
     plans = {}
+    rides = []
     served = missed = in_use = 0
     blocked = frozenset()
     end = 0
@@ -291,6 +293,7 @@ def simulate(
             inventory[request.origin] -= 1
             served += 1
             in_use += 1
+            rides.append((request.departure, request.arrival, request.origin, request.destination))
             returns[request.arrival].append(request.destination)
 
         if minute < scenario.duration:
@@ -307,7 +310,7 @@ def simulate(
         default=None,
     )
     complete = history[-1].shortage == 0 and all(not van.orders for van in vans.values())
-    return Simulation(history, plans, vans, (last_delivery or 0) if complete else None, last_delivery, readiness)
+    return Simulation(history, plans, vans, (last_delivery or 0) if complete else None, last_delivery, readiness, rides)
 
 
 def compare_strategies(

@@ -801,3 +801,17 @@
 .planner-label[data-state="bad"] { color: var(--closure); border-color: color-mix(in srgb, var(--closure) 45%, transparent); }
 .dashboard .icon-button { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
 .icon-button svg { width: .95rem; height: .95rem; flex: none; fill: currentColor; }
+
+/* Van cargo: a bar under each van's badge fills with the scooters on board. */
+.truck-tag::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 3px);
+    width: 1.6rem;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--van) calc(var(--cargo, 0) * 100%), rgba(255, 255, 255, .18) 0);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .6);
+}

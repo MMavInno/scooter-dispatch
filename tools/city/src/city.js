@@ -8,6 +8,7 @@ import {RenderPass} from "three/examples/jsm/postprocessing/RenderPass.js";
 import {UnrealBloomPass} from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import {OutputPass} from "three/examples/jsm/postprocessing/OutputPass.js";
 import {ShaderPass} from "three/examples/jsm/postprocessing/ShaderPass.js";
+import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import modelData from "../city-models.glb";
 
 const BACKDROP = "#08090b";
@@ -43,20 +44,110 @@ function loadModels() {
         const bytes = Uint8Array.from(atob(modelData), char => char.charCodeAt(0));
         new GLTFLoader().parse(bytes.buffer, "", gltf => {
             const models = {};
+            const buildingMaterials = new Set();
             for (const node of gltf.scene.children) {
                 node.traverse(child => {
                     if (child.isMesh) {
                         child.castShadow = child.receiveShadow = true;
                         child.material.roughness = .72;
                         child.material.metalness = 0;
+                        if (/building|industrial/.test(node.name)) buildingMaterials.add(child.material);
                     }
                 });
                 models[node.name] = node;
             }
-            resolve(models);
+            for (const material of buildingMaterials) windowGlow(material);
+            resolve({models, buildingMaterials: [...buildingMaterials]});
         }, reject);
     });
     return modelsPromise;
+}
+
+// Kenney buildings paint their windows with the two blue swatches of the colour map; at night those glow.
+function windowGlow(material) {
+    const image = material.map?.image;
+    if (!image || material.userData.glow) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    for (let y = 0; y < canvas.height; y += 1) {
+        for (let x = 0; x < canvas.width; x += 1) {
+            const window = x >= canvas.width * .5 && x < canvas.width * .75 && y >= canvas.height * .25 && y < canvas.height * .5;
+            const index = (y * canvas.width + x) * 4;
+            pixels.data[index] = window ? 255 : 0;
+            pixels.data[index + 1] = window ? 196 : 0;
+            pixels.data[index + 2] = window ? 120 : 0;
+        }
+    }
+    context.putImageData(pixels, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.flipY = false;
+    material.emissiveMap = texture;
+    material.emissive = new THREE.Color(0xffffff);
+    material.emissiveIntensity = 0;
+    material.userData.glow = true;
+    material.needsUpdate = true;
+}
+
+// Collect placements per model and draw each model's meshes as one instanced mesh.
+function instancer(models) {
+    const placements = new Map();
+    const boxes = new Map();
+    const box = name => {
+        if (!boxes.has(name)) boxes.set(name, new THREE.Box3().setFromObject(models[name]));
+        return boxes.get(name);
+    };
+    const position = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    return {
+        size(name) {
+            const size = box(name).getSize(new THREE.Vector3());
+            return {x: size.x, y: size.y, z: size.z};
+        },
+        add(name, x, z, factor, angle, y = .03) {
+            if (!models[name]) return;
+            const centre = box(name).getCenter(new THREE.Vector3());
+            const matrix = new THREE.Matrix4().compose(
+                position.set(x, y, z), rotation.setFromAxisAngle(up, angle), scale.setScalar(factor),
+            ).multiply(new THREE.Matrix4().makeTranslation(-centre.x, 0, -centre.z));
+            if (!placements.has(name)) placements.set(name, []);
+            placements.get(name).push(matrix);
+        },
+        build(parent) {
+            const combined = new THREE.Matrix4();
+            for (const [name, matrices] of placements) {
+                const model = models[name];
+                model.updateMatrixWorld(true);
+                const rootInverse = model.matrixWorld.clone().invert();
+                model.traverse(child => {
+                    if (!child.isMesh) return;
+                    const local = rootInverse.clone().multiply(child.matrixWorld);
+                    const mesh = new THREE.InstancedMesh(child.geometry, child.material, matrices.length);
+                    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, combined.multiplyMatrices(matrix, local)));
+                    mesh.castShadow = mesh.receiveShadow = true;
+                    parent.add(mesh);
+                });
+            }
+        },
+    };
+}
+
+// A small scooter, one unit long along +x: deck, stem, handlebar and two wheels.
+function scooterModel() {
+    const deck = new THREE.BoxGeometry(.78, .06, .16).translate(0, .14, 0);
+    const stem = new THREE.CylinderGeometry(.025, .025, .78, 8).rotateZ(-.18).translate(.42, .5, 0);
+    const bar = new THREE.BoxGeometry(.05, .04, .36).translate(.49, .88, 0);
+    const front = new THREE.CylinderGeometry(.1, .1, .06, 14).rotateX(Math.PI / 2).translate(.4, .1, 0);
+    const back = new THREE.CylinderGeometry(.1, .1, .06, 14).rotateX(Math.PI / 2).translate(-.38, .1, 0);
+    const merged = mergeGeometries([deck, stem, bar, front, back].map(geometry => geometry.toNonIndexed()));
+    merged.computeVertexNormals();
+    return merged;
 }
 
 function sky(hour) {
@@ -433,76 +524,228 @@ function create(host, data, districts, label, handlers, helpers) {
         labelLayer.append(tag);
         return {group, beacon, halo, tag, heading: 0, index, placed: false};
     });
-    const lamps = [];
+    const glowMaterials = new Set();
+    const night = {bulbs: null, pools: null};
+    const scooterFleet = {parked: null, riding: null, rideGlow: null, slots: {}, paths: new Map()};
     let ready = false;
 
-    loadModels().then(models => {
+    loadModels().then(({models, buildingMaterials}) => {
         if (disposed) return;
-        const place = (name, x, z, scale, angle = 0) => {
-            const object = models[name].clone();
-            object.scale.setScalar(scale);
-            object.position.set(x, .03, z);
-            object.rotation.y = angle;
-            board.add(object);
-            return object;
-        };
-        const busiest = values.find(district => district.kind === "business");
-        const housing = values.filter(district => district.kind === "housing").map(district => points[district.id]);
-        const businessPoint = busiest ? points[busiest.id] : [0, 0];
-        let seed = 0x5eed;
+        for (const material of buildingMaterials) glowMaterials.add(material);
+        const batch = instancer(models);
+        let seed = [...data.name].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 0x5eed);
         const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
         const pick = list => list[Math.floor(random() * list.length)];
+        const roadHalf = .33 * unit;
+        const plazaR = .62 * unit;
+        const lot = Math.max(unit, .55);
+        const occupied = [];
+        const nearPlaza = (x, z, r) => Object.values(points).some(([px, pz]) => Math.hypot(x - px, z - pz) < plazaR + r + .05);
+        const nearRoad = (x, z, r, skip = -1) => roadLines.some((line, index) => index !== skip && distanceToSegment(x, z, line).distance < roadHalf + r);
+        const inside = (x, z, r) => x - r > bounds.minX + .12 && x + r < bounds.maxX - .12 && z - r > bounds.minZ + .12 && z + r < bounds.maxZ - .12;
+        const free = (x, z, r, skip) => inside(x, z, r) && !nearPlaza(x, z, r) && !nearRoad(x, z, r * .9, skip) &&
+            occupied.every(spot => Math.hypot(spot.x - x, spot.z - z) > spot.r + r);
+        const claim = (x, z, r) => occupied.push({x, z, r});
+
+        // Zoning follows the nearest station: towers by business, houses by housing, warehouses by the depot.
+        const stations = stationsOnly.map(district => ({kind: district.kind, point: points[district.id]}));
+        const zoneAt = (x, z) => {
+            let best = {kind: "district", distance: Infinity};
+            for (const station of stations) {
+                const distance = Math.hypot(x - station.point[0], z - station.point[1]);
+                if (distance < best.distance) best = {kind: station.kind, distance};
+            }
+            return best;
+        };
         const skyscrapers = "abcde".split("").map(n => "building-skyscraper-" + n);
         const midrise = "abcdefgh".split("").map(n => "building-" + n);
         const houses = "acghijklmq".split("").map(n => "building-type-" + n);
         const towers = "abcdefghijklm".split("").map(n => "low-detail-building-" + n);
-        const step = .62 * Math.max(unit, .62);
-        const lot = Math.max(unit, .55);
-        for (let x = bounds.minX + .45; x <= bounds.maxX - .4; x += step) {
-            for (let z = bounds.minZ + .45; z <= bounds.maxZ - .4; z += step) {
-                const jx = x + (random() - .5) * .12;
-                const jz = z + (random() - .5) * .12;
-                const nearest = roadLines.map(line => distanceToSegment(jx, jz, line)).sort((a, b) => a.distance - b.distance)[0];
-                if (nearest && nearest.distance < .5 * unit + .08) continue;
-                if (Object.values(points).some(([px, pz]) => Math.hypot(jx - px, jz - pz) < .85 * unit + .05)) continue;
-                const toPark = parkPoint ? Math.hypot((jx - parkPoint[0]) / 1.25, (jz - parkPoint[1]) / .85) : 9;
-                if (toPark < 1.2) {
-                    if (random() < .7) place(random() < .5 ? "tree-large" : "tree-small", jx, jz, 1.6 + random() * .6, random() * 6);
-                    continue;
-                }
-                const edge = Math.min(jx - bounds.minX, bounds.maxX - jx, jz - bounds.minZ, bounds.maxZ - jz);
-                const angle = nearest ? Math.round(nearest.angle / (Math.PI / 2)) * Math.PI / 2 : 0;
-                const toBusiness = Math.hypot(jx - businessPoint[0], jz - businessPoint[1]);
-                const toHousing = Math.min(...housing.map(([px, pz]) => Math.hypot(jx - px, jz - pz)), 9);
-                if (random() < .12) {
-                    place(random() < .6 ? "tree-large" : "tree-small", jx, jz, 1.5 + random() * .5, random() * 6);
-                } else if (toBusiness < 2.2) {
-                    place(pick(skyscrapers), jx, jz, (.38 + random() * .05) * lot, angle);
-                } else if (toHousing < 2.3) {
-                    place(pick(houses), jx, jz, .4 * lot, angle);
-                } else if (edge < .9 && random() < .5) {
-                    place(pick(towers), jx, jz, .85 * lot, angle);
-                } else {
-                    place(pick(midrise), jx, jz, .5 * lot, angle);
-                }
-            }
-        }
-        // Street lamps along every road; they light up at night.
-        const bulbMaterial = new THREE.MeshBasicMaterial({color: new THREE.Color("#ffd9a0")});
-        for (const [[ax, az], [bx, bz]] of dense ? [] : roadLines) {
+        const industrial = ["industrial-building-h", "industrial-building-i", "industrial-building-j", "industrial-building-k", "industrial-building-s"];
+        const trees = ["tree-large", "tree-small"];
+        const spec = (x, z) => {
+            const zone = zoneAt(x, z);
+            const reach = 2.4 * Math.max(unit, .5);
+            if (zone.kind === "park" && zone.distance < reach * .75) return {tree: true};
+            if (zone.kind === "business" && zone.distance < reach) return {name: pick(skyscrapers), scale: .4 * lot, gap: .05};
+            if (zone.kind === "housing" && zone.distance < reach) return {name: pick(houses), scale: .4 * lot, gap: .12, garden: true};
+            if (zone.kind === "depot" && zone.distance < reach) return {name: pick(industrial), scale: .42 * lot, gap: .1};
+            return {name: pick(midrise), scale: .5 * lot, gap: .03};
+        };
+
+        // 1. Buildings line both sides of every street and face it.
+        roadLines.forEach(([[ax, az], [bx, bz]], roadIndex) => {
             const length = Math.hypot(bx - ax, bz - az);
-            const nx = -(bz - az) / length;
-            const nz = (bx - ax) / length;
-            for (let t = .9; t < length - .8; t += 1.1) {
-                const x = ax + (bx - ax) * t / length + nx * .36;
-                const z = az + (bz - az) * t / length + nz * .36;
-                const lamp = place("light-square", x, z, .75, Math.atan2(nx, nz) + Math.PI);
-                const bulb = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), bulbMaterial);
-                bulb.position.set(x - nx * .14, .46, z - nz * .14);
-                board.add(bulb);
-                lamps.push(bulb);
+            const dx = (bx - ax) / length;
+            const dz = (bz - az) / length;
+            const nx = -dz;
+            const nz = dx;
+            for (const side of [-1, 1]) {
+                let t = plazaR + .12;
+                while (t < length - plazaR - .12) {
+                    const probe = spec(ax + dx * t + nx * side * .6, az + dz * t + nz * side * .6);
+                    if (probe.tree) {
+                        const x = ax + dx * t + nx * side * (roadHalf + .14);
+                        const z = az + dz * t + nz * side * (roadHalf + .14);
+                        if (free(x, z, .08, roadIndex)) {
+                            batch.add(pick(trees), x, z, (1.5 + random() * .6) * lot, random() * 6);
+                            claim(x, z, .08);
+                        }
+                        t += .26 * lot;
+                        continue;
+                    }
+                    const size = batch.size(probe.name);
+                    const width = size.x * probe.scale;
+                    const depth = size.z * probe.scale;
+                    if (t + width > length - plazaR - .1) break;
+                    const offset = roadHalf + .07 + (probe.garden ? .08 : 0) + depth / 2;
+                    const x = ax + dx * (t + width / 2) + nx * side * offset;
+                    const z = az + dz * (t + width / 2) + nz * side * offset;
+                    const radius = Math.max(width, depth) / 2 * .9;
+                    if (free(x, z, radius, roadIndex) && !nearRoad(x, z, depth / 2 + .02, roadIndex)) {
+                        batch.add(probe.name, x, z, probe.scale, Math.atan2(-nx * side, -nz * side));
+                        claim(x, z, radius);
+                        if (probe.garden && random() < .6) {
+                            const tx = x + dx * (width / 2 + .07);
+                            const tz = z + dz * (width / 2 + .07);
+                            if (free(tx, tz, .06, roadIndex)) {
+                                batch.add(pick(trees), tx, tz, 1.3 * lot, random() * 6);
+                                claim(tx, tz, .06);
+                            }
+                        }
+                        t += width + probe.gap;
+                    } else {
+                        t += .1;
+                    }
+                }
+            }
+        });
+
+        // 2. Courtyards get trees; the edge of the board gets a skyline; the depot gets yard props.
+        const fill = .42 * lot;
+        for (let x = bounds.minX + .3; x < bounds.maxX - .25; x += fill) {
+            for (let z = bounds.minZ + .3; z < bounds.maxZ - .25; z += fill) {
+                const jx = x + (random() - .5) * .1;
+                const jz = z + (random() - .5) * .1;
+                const zone = zoneAt(jx, jz);
+                const edge = Math.min(jx - bounds.minX, bounds.maxX - jx, jz - bounds.minZ, bounds.maxZ - jz);
+                if (edge < .75 && zone.kind !== "park") {
+                    const name = pick(towers);
+                    const r = .5 * .85 * lot / 2 + .06;
+                    if (free(jx, jz, r)) {
+                        batch.add(name, jx, jz, (.75 + random() * .25) * lot, Math.round(random() * 4) * Math.PI / 2);
+                        claim(jx, jz, r);
+                    }
+                } else if (zone.kind === "depot" && zone.distance < 1.6 && random() < .5) {
+                    const name = random() < .25 ? "industrial-water-tower" : random() < .5 ? "industrial-detail-tank" : pick(["industrial-shipping-container-a", "industrial-shipping-container-b", "industrial-shipping-container-c"]);
+                    if (free(jx, jz, .12)) {
+                        batch.add(name, jx, jz, .3 * lot, Math.round(random() * 4) * Math.PI / 2);
+                        claim(jx, jz, .12);
+                    }
+                } else if (random() < (zone.kind === "park" ? .85 : .45) && free(jx, jz, .07)) {
+                    batch.add(pick(trees), jx, jz, (1.4 + random() * .7) * lot, random() * 6);
+                    claim(jx, jz, .07);
+                }
             }
         }
+
+        // 3. Street furniture: lamps with warm pools of light, parked cars, crosswalks and traffic lights.
+        const bulbs = [];
+        const crossings = [];
+        const degree = Object.fromEntries(Object.keys(points).map(id => [id, 0]));
+        data.roads.forEach(([a, b]) => {
+            degree[a] += 1;
+            degree[b] += 1;
+        });
+        const lampSpacing = Math.max(.75, 1.05 * unit);
+        roadLines.forEach(([[ax, az], [bx, bz]], roadIndex) => {
+            const length = Math.hypot(bx - ax, bz - az);
+            const dx = (bx - ax) / length;
+            const dz = (bz - az) / length;
+            const nx = -dz;
+            const nz = dx;
+            let side = roadIndex % 2 ? 1 : -1;
+            for (let t = plazaR + .25; t < length - plazaR - .15; t += lampSpacing) {
+                const x = ax + dx * t + nx * side * (roadHalf + .03);
+                const z = az + dz * t + nz * side * (roadHalf + .03);
+                batch.add("light-curved", x, z, .75 * lot, Math.atan2(side * nx, side * nz));
+                bulbs.push([x - nx * side * .14 * lot, .48 * lot, z - nz * side * .14 * lot]);
+                side = -side;
+            }
+            for (let t = plazaR + .35; t < length - plazaR - .3; t += .4 * lot) {
+                if (random() > .22) continue;
+                const parkSide = random() < .5 ? -1 : 1;
+                const x = ax + dx * t + nx * parkSide * roadHalf * .66;
+                const z = az + dz * t + nz * parkSide * roadHalf * .66;
+                batch.add(pick(["sedan", "taxi", "suv"]), x, z, .085 * lot, Math.atan2(dx, dz) + (random() < .5 ? 0 : Math.PI), .028);
+            }
+            for (const [px, pz, sign] of [[ax, az, 1], [bx, bz, -1]]) {
+                const cx = px + dx * sign * (plazaR + .06);
+                const cz = pz + dz * sign * (plazaR + .06);
+                crossings.push([[cx - nx * roadHalf * .85, cz - nz * roadHalf * .85], [cx + nx * roadHalf * .85, cz + nz * roadHalf * .85]]);
+            }
+        });
+        for (const [id, count] of Object.entries(degree)) {
+            if (count < 3) continue;
+            const [px, pz] = points[id];
+            const angle = random() * Math.PI * 2;
+            batch.add("traffic-light", px + Math.cos(angle) * (plazaR - .02), pz + Math.sin(angle) * (plazaR - .02), .7 * lot, -angle);
+        }
+        const zebraTexture = canvasTexture(64, 8, context => {
+            context.fillStyle = "#fff";
+            context.fillRect(0, 0, 32, 8);
+        });
+        zebraTexture.wrapS = THREE.RepeatWrapping;
+        const zebra = new THREE.Mesh(ribbon(crossings, .09 * Math.max(unit, .6), 9 / Math.max(unit, .5)),
+            new THREE.MeshBasicMaterial({map: zebraTexture, transparent: true, opacity: .8, depthWrite: false, color: 0xf2f2ee}));
+        zebra.position.y = .026;
+        board.add(zebra);
+        const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.022 * lot, 10, 8),
+            new THREE.MeshBasicMaterial({color: new THREE.Color("#ffd28a").multiplyScalar(3)}), Math.max(1, bulbs.length));
+        const poolMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(.3 * lot, 32),
+            glow("#ffb45c", 0), Math.max(1, bulbs.length));
+        const matrix = new THREE.Matrix4();
+        bulbs.forEach(([x, y, z], index) => {
+            bulbMesh.setMatrixAt(index, matrix.makeTranslation(x, y, z));
+            poolMesh.setMatrixAt(index, matrix.makeRotationX(-Math.PI / 2).setPosition(x, .03, z));
+        });
+        bulbMesh.count = poolMesh.count = bulbs.length;
+        poolMesh.renderOrder = 2;
+        board.add(bulbMesh, poolMesh);
+        night.bulbs = bulbMesh;
+        night.pools = poolMesh;
+        batch.build(board);
+
+        // 4. Scooters: parked around each station's plaza, and riding between districts.
+        const scooterGeometry = scooterModel();
+        const scooterMaterial = new THREE.MeshStandardMaterial({color: 0xf4f6f8, roughness: .45, metalness: .1});
+        const capacity = 260;
+        scooterFleet.parked = new THREE.InstancedMesh(scooterGeometry, scooterMaterial, capacity);
+        scooterFleet.parked.castShadow = true;
+        scooterFleet.parked.count = 0;
+        scooterFleet.riding = new THREE.InstancedMesh(scooterGeometry, scooterMaterial, 160);
+        scooterFleet.riding.count = 0;
+        scooterFleet.rideGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(.03 * lot, 10, 8),
+            new THREE.MeshBasicMaterial({color: new THREE.Color("#7fd4ff").multiplyScalar(2.6)}), 160);
+        scooterFleet.rideGlow.count = 0;
+        board.add(scooterFleet.parked, scooterFleet.riding, scooterFleet.rideGlow);
+        const scooterScale = .16 * lot;
+        scooterFleet.scale = scooterScale;
+        for (const district of stationsOnly) {
+            const [px, pz] = points[district.id];
+            const slots = [];
+            for (let ring = 0; slots.length < 140 && ring < 8; ring += 1) {
+                const radius = .2 * unit + ring * scooterScale * 1.05;
+                if (radius > plazaR - .03) break;
+                const count = Math.floor(2 * Math.PI * radius / (.062 * lot));
+                for (let i = 0; i < count; i += 1) {
+                    const angle = (i + ring * .5) / count * Math.PI * 2;
+                    slots.push([px + Math.cos(angle) * radius, pz + Math.sin(angle) * radius, -angle]);
+                }
+            }
+            scooterFleet.slots[district.id] = slots;
+        }
+
         // Road works for each potential closure.
         for (const closure of closures) {
             for (const [dx, dz, angle] of [[-.17, -.18, 0], [0, -.18, 0], [.17, -.18, 0], [-.17, .18, 0], [0, .18, 0], [.17, .18, 0]]) {
@@ -543,7 +786,10 @@ function create(host, data, districts, label, handlers, helpers) {
         }
         ready = true;
         host.classList.add("is-ready");
-    }).catch(() => host.classList.add("is-ready"));
+    }).catch(error => {
+        console.error(error);
+        host.classList.add("is-ready");
+    });
 
     // Canvas, overlays and controls.
     const canvas = renderer.domElement;
@@ -796,8 +1042,72 @@ function create(host, data, districts, label, handlers, helpers) {
             mark.halo.material.opacity = (mark.tag.classList.contains("is-muted") ? .1 : .3) + .2 * pulse;
             const truck = data.trucks[index];
             mark.tag.title = "Van " + truck.id + ": " + state.status +
-                (state.road ? " via " + state.road.from.name + " → " + state.road.to.name : "");
+                (state.road ? " via " + state.road.from.name + " → " + state.road.to.name : "") +
+                " · " + state.cargo + " of " + truck.capacity + " scooters on board";
+            mark.tag.style.setProperty("--cargo", String(Math.min(1, state.cargo / (truck.capacity || 10))));
         });
+        showScooters(frame, minute, current.rides || []);
+    }
+
+    const placement = new THREE.Matrix4();
+    const turn = new THREE.Quaternion();
+    const axisY = new THREE.Vector3(0, 1, 0);
+    const spot = new THREE.Vector3();
+    const size = new THREE.Vector3();
+
+    // Parked scooters fill rings around each plaza, one model per scooter in stock.
+    function showScooters(frame, minute, rides) {
+        const fleet = scooterFleet;
+        if (!fleet.parked) return;
+        const scale = fleet.scale;
+        size.setScalar(scale);
+        if (frame !== last.scooterFrame) {
+            let count = 0;
+            for (const [district, slots] of Object.entries(fleet.slots)) {
+                const stock = Math.min(frame.inventory[district] ?? 0, slots.length);
+                for (let i = 0; i < stock && count < fleet.parked.instanceMatrix.count; i += 1) {
+                    const [x, z, angle] = slots[i];
+                    fleet.parked.setMatrixAt(count, placement.compose(spot.set(x, .035, z), turn.setFromAxisAngle(axisY, angle), size));
+                    count += 1;
+                }
+            }
+            fleet.parked.count = count;
+            fleet.parked.instanceMatrix.needsUpdate = true;
+            last.scooterFrame = frame;
+        }
+        // Customers ride along the road path between districts.
+        let active = 0;
+        for (const [departure, arrival, origin, destination] of rides) {
+            if (departure > minute || minute >= arrival || active >= fleet.riding.instanceMatrix.count) continue;
+            const key = origin + "|" + destination;
+            if (!fleet.paths.has(key)) {
+                const nodes = (data.ridePaths && data.ridePaths[key]) || [origin, destination];
+                const route = nodes.map(id => points[id]).filter(Boolean);
+                const lengths = [0];
+                for (let i = 1; i < route.length; i += 1) lengths.push(lengths[i - 1] + Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]));
+                fleet.paths.set(key, {route, lengths});
+            }
+            const {route, lengths} = fleet.paths.get(key);
+            if (route.length < 2) continue;
+            const along = (minute - departure) / Math.max(1e-6, arrival - departure) * lengths[lengths.length - 1];
+            let leg = 1;
+            while (leg < route.length - 1 && lengths[leg] < along) leg += 1;
+            const [ax, az] = route[leg - 1];
+            const [bx, bz] = route[leg];
+            const legLength = Math.max(1e-6, lengths[leg] - lengths[leg - 1]);
+            const t = Math.min(1, Math.max(0, (along - lengths[leg - 1]) / legLength));
+            const dx = (bx - ax) / legLength;
+            const dz = (bz - az) / legLength;
+            const lane = .12 * unit;
+            const x = ax + (bx - ax) * t - dz * lane;
+            const z = az + (bz - az) * t + dx * lane;
+            const heading = Math.atan2(-dz, dx);
+            fleet.riding.setMatrixAt(active, placement.compose(spot.set(x, .04, z), turn.setFromAxisAngle(axisY, heading), size));
+            fleet.rideGlow.setMatrixAt(active, placement.makeTranslation(x, .04 + scale * 1.05, z));
+            active += 1;
+        }
+        fleet.riding.count = fleet.rideGlow.count = active;
+        fleet.riding.instanceMatrix.needsUpdate = fleet.rideGlow.instanceMatrix.needsUpdate = true;
     }
 
     function frameLoop(now) {
@@ -835,7 +1145,12 @@ function create(host, data, districts, label, handlers, helpers) {
         sun.position.set(centre.x + Math.cos(arc) * 14, 6 + 12 * Math.max(.3, Math.sin(arc)), centre.z - 7);
         sun.target.position.copy(centre);
         bloom.strength = .45 + .5 * light.night;
-        for (const lamp of lamps) lamp.visible = light.night > .3;
+        const dark = Math.min(1, Math.max(0, (light.night - .15) / .6));
+        if (night.bulbs) {
+            night.bulbs.visible = dark > .2;
+            night.pools.material.opacity = .55 * dark;
+        }
+        for (const material of glowMaterials) material.emissiveIntensity = 1.8 * dark;
         dashTexture.offset.x = reducedMotion ? 0 : -(now / 1400) % 1;
         backdrop.position.copy(camera.position);
         if (!reducedMotion) backdrop.material.uniforms.uTime.value = now / 1000;
