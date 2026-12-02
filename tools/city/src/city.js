@@ -23,22 +23,8 @@ const SKY = [
     [20.5, "#8b97ff", .5, .4, "#1c2442", .95],
     [24, "#8ea2ff", .35, .35, "#1a2240", 1],
 ];
-// Backdrop palettes: base colour and three drifting lights.
-const BACKDROPS = [
-    ["graphite", "Graphite", "#000000", "#ffffff", "#9aa3b5", "#d2c2b0"],
-    ["midnight", "Midnight", "#01030a", "#4d7cff", "#2a3f9e", "#8fb1ff"],
-    ["aurora", "Aurora", "#000605", "#2ee6a8", "#7c5cff", "#1fb5ff"],
-    ["sunset", "Sunset", "#070302", "#ff7a45", "#ff3d7f", "#ffc06b"],
-    ["orchid", "Orchid", "#050208", "#a26bff", "#ff5ad1", "#5b6bff"],
-];
-const BACKDROP_KEY = "scooter-dispatch-backdrop";
-function savedBackdrop() {
-    try {
-        return localStorage.getItem(BACKDROP_KEY) ?? BACKDROPS[0][0];
-    } catch {
-        return BACKDROPS[0][0];
-    }
-}
+// Behind the city: near-black navy with slow blue light, and a blue glow under the board.
+const BACKDROP_PALETTE = {base: "#01030a", a: "#3d6dff", b: "#1d3490", c: "#6fa4ff", glow: "#2997ff"};
 const HOME = {wide: {radius: 17, polar: .86, azimuth: -.5}, compact: {radius: 18.5, polar: .8, azimuth: -.5}};
 const cameraMemory = new Map();
 let modelsPromise;
@@ -228,14 +214,13 @@ function create(host, data, districts, label, handlers, helpers) {
     scene.add(contact);
     const glowTexture = canvasTexture(256, 256, (context, size) => {
         const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-        gradient.addColorStop(0, "rgba(255,255,255,.09)");
+        gradient.addColorStop(0, "rgba(255,255,255,.2)");
         gradient.addColorStop(1, "rgba(255,255,255,0)");
         context.fillStyle = gradient;
         context.fillRect(0, 0, size, size);
     });
     const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(boardWidth * 2.4, boardDepth * 2.4),
         new THREE.MeshBasicMaterial({map: glowTexture, transparent: true, depthWrite: false}));
-    underGlow.visible = false;
     // Behind the city: a black dome with slow, soft light drifting across it.
     const backdrop = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), new THREE.ShaderMaterial({
         side: THREE.BackSide,
@@ -265,18 +250,14 @@ function create(host, data, districts, label, handlers, helpers) {
                 gl_FragColor = vec4(colour + (grain - 0.5) * 0.006, 1.0);
             }`,
     }));
-    const setBackdrop = id => {
-        const palette = BACKDROPS.find(entry => entry[0] === id) ?? BACKDROPS[0];
-        const uniforms = backdrop.material.uniforms;
-        uniforms.uBase.value.set(palette[2]);
-        uniforms.uA.value.set(palette[3]);
-        uniforms.uB.value.set(palette[4]);
-        uniforms.uC.value.set(palette[5]);
-        scene.background.set(palette[2]);
-        for (const swatch of host.querySelectorAll("[data-backdrop]")) swatch.setAttribute("aria-checked", String(swatch.dataset.backdrop === palette[0]));
-    };
-    const onBackdrop = event => setBackdrop(event.detail);
-    window.addEventListener("scooter-backdrop", onBackdrop);
+    const uniforms = backdrop.material.uniforms;
+    uniforms.uBase.value.set(BACKDROP_PALETTE.base);
+    uniforms.uA.value.set(BACKDROP_PALETTE.a);
+    uniforms.uB.value.set(BACKDROP_PALETTE.b);
+    uniforms.uC.value.set(BACKDROP_PALETTE.c);
+    scene.background.set(BACKDROP_PALETTE.base);
+    underGlow.visible = true;
+    underGlow.material.color.set(BACKDROP_PALETTE.glow);
     backdrop.renderOrder = -1;
     backdrop.frustumCulled = false;
     scene.add(backdrop);
@@ -286,7 +267,6 @@ function create(host, data, districts, label, handlers, helpers) {
         const backdropColour = styles.getPropertyValue("--scene-bg").trim();
         const accent = styles.getPropertyValue("--accent").trim();
         void backdropColour;
-        if (accent) underGlow.material.color.set(accent);
         const light = new THREE.Color(scene.background).getHSL({}).l > .5;
         contact.material.opacity = light ? .35 : 1;
         bloom.threshold = light ? 1.05 : .82;
@@ -577,7 +557,15 @@ function create(host, data, districts, label, handlers, helpers) {
     const home = wide ? HOME.wide : HOME.compact;
     const saved = cameraMemory.get(host.id);
     const view = saved ? {...saved} : {...home};
-    let intro = saved || reducedMotion ? null : {start: performance.now(), from: {radius: home.radius * 1.55, polar: .38, azimuth: home.azimuth - 1.25}};
+    let intro = saved || reducedMotion ? null : {
+        start: globalThis.__scooterIntroActive ? Infinity : performance.now(),
+        from: {radius: home.radius * 1.55, polar: .38, azimuth: home.azimuth - 1.25},
+    };
+    // While the launch screen is up, hold the camera high and start the flight when it closes.
+    const onIntroDone = () => {
+        if (intro && !Number.isFinite(intro.start)) intro.start = performance.now();
+    };
+    window.addEventListener("scooter-intro-done", onIntroDone);
     let spin = {azimuth: 0, polar: 0};
     let autoOrbit = false;
     const zoom = factor => {
@@ -596,34 +584,12 @@ function create(host, data, districts, label, handlers, helpers) {
     });
     controls.lastChild.setAttribute("aria-pressed", "false");
     const hint = element("p", "map-hint", "Drag to orbit · Ctrl + scroll to zoom");
-    const picker = element("div", "backdrop-picker");
-    picker.setAttribute("role", "radiogroup");
-    picker.setAttribute("aria-label", "Background");
-    picker.append(element("span", "backdrop-label", "Background"));
-    for (const [id, name, base, a, b] of BACKDROPS) {
-        const swatch = element("button", "backdrop-swatch");
-        swatch.type = "button";
-        swatch.title = name;
-        swatch.dataset.backdrop = id;
-        swatch.setAttribute("role", "radio");
-        swatch.setAttribute("aria-label", name + " background");
-        swatch.style.setProperty("--swatch", `radial-gradient(circle at 30% 30%, ${a}, ${b} 55%, ${base})`);
-        swatch.addEventListener("click", () => {
-            try {
-                localStorage.setItem(BACKDROP_KEY, id);
-            } catch {
-                // The choice then lasts for this page only.
-            }
-            window.dispatchEvent(new CustomEvent("scooter-backdrop", {detail: id}));
-        });
-        picker.append(swatch);
-    }
     const loader = element("div", "map-loader");
     loader.append(element("span", "map-loader-bar"), element("span", "", "Building the city"));
     host.classList.add("is-3d");
     host.classList.toggle("is-compact", !wide);
     host.classList.remove("is-ready");
-    host.replaceChildren(canvas, labelLayer, controls, hint, loader, ...(wide ? [picker] : []));
+    host.replaceChildren(canvas, labelLayer, controls, hint, loader);
 
     const pointers = new Map();
     let pinch = 0;
@@ -827,9 +793,9 @@ function create(host, data, districts, label, handlers, helpers) {
 
     function frameLoop(now) {
         loop = requestAnimationFrame(frameLoop);
-        if (!visible || document.hidden || !current || !width) return;
+        if (!visible || document.hidden || !current || !width || globalThis.__scooterIntroActive) return;
         if (intro) {
-            const t = Math.min(1, (now - intro.start) / 2200);
+            const t = Math.min(1, Math.max(0, (now - intro.start) / 2200));
             const e = ease(t);
             for (const key of ["radius", "polar", "azimuth"]) view[key] = intro.from[key] + (home[key] - intro.from[key]) * e;
             if (t === 1) intro = null;
@@ -874,7 +840,6 @@ function create(host, data, districts, label, handlers, helpers) {
     let loop = requestAnimationFrame(frameLoop);
     resize();
     applyTheme();
-    setBackdrop(savedBackdrop());
 
     const update = state => {
         current = state;
@@ -882,7 +847,7 @@ function create(host, data, districts, label, handlers, helpers) {
     update.dispose = () => {
         disposed = true;
         window.removeEventListener("scooter-theme", applyTheme);
-        window.removeEventListener("scooter-backdrop", onBackdrop);
+        window.removeEventListener("scooter-intro-done", onIntroDone);
         cancelAnimationFrame(loop);
         resizeObserver.disconnect();
         visibility.disconnect();

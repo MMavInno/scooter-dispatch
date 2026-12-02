@@ -1,5 +1,6 @@
 """Export an offline browser replay built from the current benchmark."""
 
+import base64
 import json
 from pathlib import Path
 
@@ -15,6 +16,7 @@ OUTPUT = Path(__file__).with_name("docs") / "index.html"
 
 def main() -> None:
     markup = dashboard_markup()
+    icon = base64.b64encode((FRONTEND / "icon.svg").read_bytes()).decode()
     css = (FRONTEND / "style.css").read_text(encoding="utf-8")
     script = dashboard_script()
     replays = {}
@@ -34,6 +36,7 @@ def main() -> None:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scooter Dispatch</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,{icon}">
 <style>
 body {{ margin: 0; background: #08090b; color-scheme: dark; }}
 .replay-container {{ max-width: 1680px; margin: auto; padding: 14px clamp(12px, 2vw, 32px) 28px; }}

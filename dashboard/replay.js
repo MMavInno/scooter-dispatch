@@ -24,6 +24,65 @@ function setupButtonLight(parentElement, signal) {
     }, {signal, passive: true});
 }
 const mountedReplays = new WeakMap();
+const INTRO_KEY = "scooter-dispatch-intro-seen";
+
+function introSeen() {
+    if (globalThis.__scooterIntroSeen) return true;
+    try {
+        return sessionStorage.getItem(INTRO_KEY) === "1";
+    } catch {
+        return false;
+    }
+}
+
+// A launch screen shown once per browser session; the map's camera flight waits for it.
+function setupIntro(parentElement, data, signal) {
+    const intro = parentElement.querySelector("#intro");
+    const root = parentElement.querySelector(".dashboard");
+    if (!intro || !root) return;
+    if (introSeen()) {
+        intro.remove();
+        globalThis.__scooterIntroActive = false;
+        return;
+    }
+    globalThis.__scooterIntroActive = true;
+    const scooters = data.districts.reduce((sum, district) => sum + district.scooters, 0);
+    const facts = [[scooters, "scooters"], [data.trucks.length, "vans"], [data.districts.length, "districts"], [data.roads.length, "roads"]];
+    parentElement.querySelector("#intro-facts").replaceChildren(...facts.map(([value, label]) => {
+        const fact = element("div");
+        fact.append(element("dd", "", String(value)), element("dt", "", label));
+        return fact;
+    }));
+    intro.hidden = false;
+    root.classList.add("has-intro");
+    const start = parentElement.querySelector("#intro-start");
+    requestAnimationFrame(() => start.focus({preventScroll: true}));
+    let leaving = false;
+    const leave = () => {
+        if (leaving) return;
+        leaving = true;
+        globalThis.__scooterIntroSeen = true;
+        try {
+            sessionStorage.setItem(INTRO_KEY, "1");
+        } catch {
+            // Without storage the intro may show again after a reload.
+        }
+        intro.classList.add("is-leaving");
+        root.classList.add("is-entering");
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        setTimeout(() => {
+            intro.remove();
+            root.classList.remove("has-intro", "is-entering");
+            globalThis.__scooterIntroActive = false;
+            window.dispatchEvent(new CustomEvent("scooter-intro-done"));
+        }, reduced ? 0 : 1100);
+    };
+    start.addEventListener("click", leave, {signal});
+    parentElement.querySelector("#intro-skip").addEventListener("click", leave, {signal});
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") leave();
+    }, {signal});
+}
 
 function element(tag, className, value) {
     const node = document.createElement(tag);
@@ -378,6 +437,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
             ? district : largest);
     let selectedDistrict = Object.hasOwn(districts, data.position?.district) ? data.position.district : initialDistrict;
     let selectedTruck = trucks.some(truck => truck.id === data.position?.truck) ? data.position.truck : null;
+    globalThis.__scooterIntroActive = !introSeen() && Boolean(parentElement.querySelector("#intro"));
     const views = {
         dispatch: createMap(byId("dispatch-map"), mapData, districts, "Dispatch map with selectable vans and districts", {
             onDistrict: id => {
@@ -396,6 +456,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     const listen = (id, event, handler) => byId(id).addEventListener(event, handler, {signal: controller.signal});
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setupButtonLight(parentElement, controller.signal);
+    setupIntro(parentElement, data, controller.signal);
     byId("pillar-key").hidden = !byId("dispatch-map").classList.contains("is-3d");
 
     let minute = data.position?.minute ?? 0;

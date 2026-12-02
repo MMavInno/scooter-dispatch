@@ -115,7 +115,7 @@ def remember_incident(scenario: Scenario) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Scooter Dispatch", layout="wide", initial_sidebar_state="collapsed")
+    st.set_page_config(page_title="Scooter Dispatch", page_icon=str(FRONTEND / "icon.png"), layout="wide", initial_sidebar_state="collapsed")
     st.html("""
         <style>
         [data-testid="stMainBlockContainer"] {
