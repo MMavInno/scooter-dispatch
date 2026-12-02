@@ -7,6 +7,28 @@ menu, watch the vans rebalance a 3D city, close roads while they drive, and
 compare Greedy and Simulated Annealing on the same inputs. Every shared
 benchmark route is checked by the shared benchmark's own evaluator.
 
+![The workday city in the morning: vans on their routes, scooters parked at each district and the dispatch rail on the right](docs/images/dispatch-day.jpg)
+
+**What you see on the map**
+
+- **Scooters.** Each district's plaza holds one small scooter for every
+  scooter in stock, in parking rows. The label **7 / 29** reads 7 available
+  against a target of 29; red means a shortage, green on target, blue a
+  surplus. In the workday, customers ride scooters along the roads between
+  districts, each marked by a small blue light.
+- **Vans.** Numbered badges follow the vans. The bar under a badge fills with
+  the scooters on board (up to 10). Dashed lines are planned routes and fading
+  trails are the roads just driven.
+- **The city.** Buildings follow the districts: towers by the business
+  centre, houses by housing, warehouses by the depot, a park with a pond and
+  fountain, a hospital and a stadium. Lighting follows the simulation clock,
+  and windows and street lamps light up at night. Drag to orbit, use the
+  buttons to zoom, and double-click to reset the view.
+
+| Start menu | Night | Shared benchmark, hard |
+|---|---|---|
+| ![Benchmark menu](docs/images/benchmark-menu.jpg) | ![The city at night](docs/images/dispatch-night.jpg) | ![A 64-node shared case](docs/images/shared-hard.jpg) |
+
 ## Run the full app on Windows
 
 1. Install Python 3.12 or 3.13.
@@ -31,10 +53,11 @@ start menu. The replay works offline and includes every case in the menu.
 
 ### 0. Choose a benchmark
 
-The start menu has two sides. **Shared benchmark** holds the cases every
-team is graded on: one case for each difficulty and period, plus the nine
-control cases. **Our benchmarks** holds harder cases we built in the same
-format and the full-day city. Select **Benchmarks** in the header to return
+The start menu switches between two sources. **Shared benchmark** holds the
+cases every team is graded on: one case for each difficulty and period, plus
+the nine control cases. **Our benchmarks** holds harder stress tests we built
+in the same format (**Stress**) and the full-day city (**Classic**). Each row
+shows the case's size: nodes, vans, scooters to move and road closures. Select **Benchmarks** in the header to return
 to the menu. For shared-format cases, the side panel shows what the shared
 evaluator measured for our planners and for the shared greedy baseline.
 
@@ -77,7 +100,7 @@ work remain unfinished at the end. **Total van distance** sums kilometers
 driven by every van, including empty legs and detours. It is exported as
 `distance_km`.
 
-![The hard benchmark comparison at the end of the run with both makespans](docs/images/compare-planners.jpg)
+![Greedy and Simulated Annealing side by side on a shared hard case, with their final distance and makespan](docs/images/compare-planners.jpg)
 
 ## Measured benchmark results
 
