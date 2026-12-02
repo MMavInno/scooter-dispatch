@@ -1,0 +1,7 @@
+annealing_complete,annealing_distance_km,annealing_makespan_minutes,annealing_unmet_target,annealing_valid,annealing_vehicle_minutes,case_id,difficulty,greedy_complete,greedy_distance_km,greedy_makespan_minutes,greedy_unmet_target,greedy_valid,greedy_vehicle_minutes,period,runtime_s,shared_greedy_complete,shared_greedy_distance_km,shared_greedy_error,shared_greedy_makespan_minutes,shared_greedy_unmet_target,shared_greedy_valid
+True,185.33,138.36,0,True,473.8,stress_closure_cascade,stress,True,196.18,139.44,0,True,500.78,morning,0.24,True,122.58,,100.18,0,True
+True,246.19,335.9,0,True,631.84,stress_night_marathon,stress,True,269.08,354.33,0,True,689.98,night,0.56,True,331.71,,429.69,0,True
+False,135.63,163.58,16,True,619.28,stress_one_way_morning,stress,False,141.19,162.67,22,True,615.49,morning,0.67,False,,v2: deadline exceeded,,,False
+False,217.0,189.34,35,True,550.96,stress_river_two_bridges,stress,False,199.86,172.99,34,True,507.94,daytime,0.55,False,,v0: deadline exceeded,,,False
+True,114.46,157.28,0,True,464.01,stress_rush_hour_gridlock,stress,True,120.3,122.05,0,True,489.65,evening,0.22,True,120.3,,122.05,0,True
+True,153.52,216.72,0,True,422.23,stress_two_vans_far_clusters,stress,True,155.91,217.99,0,True,428.61,daytime,0.09,True,156.35,,217.95,0,True

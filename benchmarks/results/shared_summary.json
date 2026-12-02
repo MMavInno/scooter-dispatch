@@ -1,0 +1,78 @@
+{
+  "easy": {
+    "cases": 331,
+    "greedy": {
+      "complete": 331,
+      "mean_makespan_minutes": 26.81,
+      "mean_distance_km": 19.66
+    },
+    "annealing": {
+      "complete": 331,
+      "mean_makespan_minutes": 24.0,
+      "mean_distance_km": 15.81
+    },
+    "shared_greedy": {
+      "complete": 331,
+      "mean_makespan_minutes": 24.99,
+      "mean_distance_km": 18.39
+    },
+    "mean_runtime_s": 0.02
+  },
+  "edge": {
+    "cases": 9,
+    "greedy": {
+      "complete": 9,
+      "mean_makespan_minutes": 5.33,
+      "mean_distance_km": 2.96
+    },
+    "annealing": {
+      "complete": 9,
+      "mean_makespan_minutes": 5.33,
+      "mean_distance_km": 2.96
+    },
+    "shared_greedy": {
+      "complete": 9,
+      "mean_makespan_minutes": 5.33,
+      "mean_distance_km": 2.96
+    },
+    "mean_runtime_s": 0.01
+  },
+  "hard": {
+    "cases": 330,
+    "greedy": {
+      "complete": 326,
+      "mean_makespan_minutes": 120.23,
+      "mean_distance_km": 233.32
+    },
+    "annealing": {
+      "complete": 330,
+      "mean_makespan_minutes": 107.58,
+      "mean_distance_km": 196.9
+    },
+    "shared_greedy": {
+      "complete": 330,
+      "mean_makespan_minutes": 112.1,
+      "mean_distance_km": 216.46
+    },
+    "mean_runtime_s": 0.92
+  },
+  "medium": {
+    "cases": 330,
+    "greedy": {
+      "complete": 330,
+      "mean_makespan_minutes": 65.94,
+      "mean_distance_km": 77.16
+    },
+    "annealing": {
+      "complete": 330,
+      "mean_makespan_minutes": 60.09,
+      "mean_distance_km": 62.54
+    },
+    "shared_greedy": {
+      "complete": 330,
+      "mean_makespan_minutes": 61.83,
+      "mean_distance_km": 71.8
+    },
+    "mean_runtime_s": 0.14
+  }
+}

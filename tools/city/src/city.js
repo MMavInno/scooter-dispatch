@@ -188,6 +188,11 @@ function create(host, data, districts, label, handlers, helpers) {
     const boardDepth = bounds.maxZ - bounds.minZ;
     const centre = new THREE.Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
     const roadLines = data.roads.map(road => road.map(id => points[id]));
+    // Dense cities (the shared 64-node grids) get narrower streets, smaller plazas and buildings.
+    const shortest = Math.min(...roadLines.map(([[ax, az], [bx, bz]]) => Math.hypot(bx - ax, bz - az)));
+    const unit = Math.min(1, Math.max(.34, shortest / 2.4));
+    const stationsOnly = values.filter(district => district.kind !== "junction");
+    const dense = stationsOnly.length > 14;
 
     const board = new THREE.Group();
     scene.add(board);
@@ -304,12 +309,12 @@ function create(host, data, districts, label, handlers, helpers) {
         board.add(mesh);
         return mesh;
     };
-    addRibbon(roadLines, .66, kerb, .012);
-    addRibbon(roadLines, .5, asphalt, .02);
-    addRibbon(roadLines, .035, lane, .024);
-    const plazaGeometry = new THREE.CylinderGeometry(.62, .62, .03, 48);
+    addRibbon(roadLines, .66 * unit, kerb, .012);
+    addRibbon(roadLines, .5 * unit, asphalt, .02);
+    addRibbon(roadLines, .035 * Math.max(unit, .6), lane, .024);
+    const plazaGeometry = new THREE.CylinderGeometry(.62 * unit, .62 * unit, .03, 48);
     const plazaMaterial = new THREE.MeshStandardMaterial({color: 0xcfd1cc, roughness: .85});
-    const junctionGeometry = new THREE.CircleGeometry(.46, 40);
+    const junctionGeometry = new THREE.CircleGeometry(.46 * unit, 40);
     for (const point of Object.values(points)) {
         const plaza = new THREE.Mesh(plazaGeometry, plazaMaterial);
         plaza.position.set(point[0], .016, point[1]);
@@ -356,13 +361,14 @@ function create(host, data, districts, label, handlers, helpers) {
             }
         });
         stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping;
-        const surface = new THREE.Mesh(ribbon([[a, b]], .52, 2.2), new THREE.MeshBasicMaterial({map: stripes, transparent: true, opacity: .9}));
+        const surface = new THREE.Mesh(ribbon([[a, b]], .52 * unit, 2.2), new THREE.MeshBasicMaterial({map: stripes, transparent: true, opacity: .9}));
         surface.position.y = .036;
         surface.visible = false;
         const works = new THREE.Group();
         works.position.set((a[0] + b[0]) / 2, .02, (a[1] + b[1]) / 2);
         works.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
         works.visible = false;
+        works.scale.setScalar(Math.max(unit, .6));
         board.add(surface, works);
         return {key: roadKey(road), surface, works, lamps: []};
     });
@@ -378,12 +384,12 @@ function create(host, data, districts, label, handlers, helpers) {
     const detourRoute = layer(new THREE.MeshBasicMaterial({color: new THREE.Color("#7c86ff").multiplyScalar(2.4), transparent: true, depthWrite: false}), .065);
 
     // District beacons: a status ring on the plaza and a light column sized by stock.
-    const ringGeometry = new THREE.TorusGeometry(.58, .035, 12, 72);
-    const columnGeometry = new THREE.CylinderGeometry(.09, .09, 1, 24, 1, true);
+    const ringGeometry = new THREE.TorusGeometry(.58 * unit, .035 * Math.max(unit, .6), 12, 72);
+    const columnGeometry = new THREE.CylinderGeometry(.09 * Math.max(unit, .6), .09 * Math.max(unit, .6), 1, 24, 1, true);
     columnGeometry.translate(0, .5, 0);
-    const capGeometry = new THREE.SphereGeometry(.11, 24, 16);
+    const capGeometry = new THREE.SphereGeometry(.11 * Math.max(unit, .6), 24, 16);
     const labelLayer = element("div", "map-labels");
-    const districtMarks = values.map(district => {
+    const districtMarks = stationsOnly.map(district => {
         const [type, colour, iconPath] = DISTRICT_TYPES[district.kind] ?? DISTRICT_TYPES.district;
         const [x, z] = points[district.id];
         const ringMaterial = new THREE.MeshBasicMaterial({color: STOCK.target});
@@ -450,14 +456,15 @@ function create(host, data, districts, label, handlers, helpers) {
         const midrise = "abcdefgh".split("").map(n => "building-" + n);
         const houses = "acghijklmq".split("").map(n => "building-type-" + n);
         const towers = "abcdefghijklm".split("").map(n => "low-detail-building-" + n);
-        const step = .62;
+        const step = .62 * Math.max(unit, .62);
+        const lot = Math.max(unit, .55);
         for (let x = bounds.minX + .45; x <= bounds.maxX - .4; x += step) {
             for (let z = bounds.minZ + .45; z <= bounds.maxZ - .4; z += step) {
                 const jx = x + (random() - .5) * .12;
                 const jz = z + (random() - .5) * .12;
                 const nearest = roadLines.map(line => distanceToSegment(jx, jz, line)).sort((a, b) => a.distance - b.distance)[0];
-                if (nearest && nearest.distance < .5) continue;
-                if (Object.values(points).some(([px, pz]) => Math.hypot(jx - px, jz - pz) < .85)) continue;
+                if (nearest && nearest.distance < .5 * unit + .08) continue;
+                if (Object.values(points).some(([px, pz]) => Math.hypot(jx - px, jz - pz) < .85 * unit + .05)) continue;
                 const toPark = parkPoint ? Math.hypot((jx - parkPoint[0]) / 1.25, (jz - parkPoint[1]) / .85) : 9;
                 if (toPark < 1.2) {
                     if (random() < .7) place(random() < .5 ? "tree-large" : "tree-small", jx, jz, 1.6 + random() * .6, random() * 6);
@@ -470,19 +477,19 @@ function create(host, data, districts, label, handlers, helpers) {
                 if (random() < .12) {
                     place(random() < .6 ? "tree-large" : "tree-small", jx, jz, 1.5 + random() * .5, random() * 6);
                 } else if (toBusiness < 2.2) {
-                    place(pick(skyscrapers), jx, jz, .38 + random() * .05, angle);
+                    place(pick(skyscrapers), jx, jz, (.38 + random() * .05) * lot, angle);
                 } else if (toHousing < 2.3) {
-                    place(pick(houses), jx, jz, .4, angle);
+                    place(pick(houses), jx, jz, .4 * lot, angle);
                 } else if (edge < .9 && random() < .5) {
-                    place(pick(towers), jx, jz, .85, angle);
+                    place(pick(towers), jx, jz, .85 * lot, angle);
                 } else {
-                    place(pick(midrise), jx, jz, .5, angle);
+                    place(pick(midrise), jx, jz, .5 * lot, angle);
                 }
             }
         }
         // Street lamps along every road; they light up at night.
         const bulbMaterial = new THREE.MeshBasicMaterial({color: new THREE.Color("#ffd9a0")});
-        for (const [[ax, az], [bx, bz]] of roadLines) {
+        for (const [[ax, az], [bx, bz]] of dense ? [] : roadLines) {
             const length = Math.hypot(bx - ax, bz - az);
             const nx = -(bz - az) / length;
             const nz = (bx - ax) / length;
@@ -524,7 +531,7 @@ function create(host, data, districts, label, handlers, helpers) {
         }
         for (const mark of truckMarks) {
             const van = models.delivery.clone();
-            van.scale.setScalar(.15);
+            van.scale.setScalar(.15 * Math.max(unit, .55));
             van.rotation.y = Math.PI / 2;
             mark.group.add(van);
             const lights = new THREE.MeshBasicMaterial({color: new THREE.Color("#fff4d6").multiplyScalar(3)});
@@ -555,7 +562,8 @@ function create(host, data, districts, label, handlers, helpers) {
         controls.append(button);
     };
     const home = wide ? HOME.wide : HOME.compact;
-    const saved = cameraMemory.get(host.id);
+    const memoryKey = host.id + "|" + data.name;
+    const saved = cameraMemory.get(memoryKey);
     const view = saved ? {...saved} : {...home};
     let intro = saved || reducedMotion ? null : {
         start: globalThis.__scooterIntroActive ? Infinity : performance.now(),
@@ -587,6 +595,7 @@ function create(host, data, districts, label, handlers, helpers) {
     const loader = element("div", "map-loader");
     loader.append(element("span", "map-loader-bar"), element("span", "", "Building the city"));
     host.classList.add("is-3d");
+    host.classList.toggle("is-dense", dense);
     host.classList.toggle("is-compact", !wide);
     host.classList.remove("is-ready");
     host.replaceChildren(canvas, labelLayer, controls, hint, loader);
@@ -721,7 +730,7 @@ function create(host, data, districts, label, handlers, helpers) {
                 mark.tag.dataset.status = status;
                 mark.stock.textContent = stock + " / " + target;
                 mark.tag.title = mark.district.name + " (" + mark.type + "): " + stock + " available, target " + target;
-                mark.height = .25 + 1.6 * Math.min(stock, 60) / 60;
+                mark.height = (.25 + 1.6 * Math.min(stock, 60) / 60) * (dense ? .6 : 1);
             }
             last.plan = plan;
             last.frame = frame;
@@ -808,7 +817,7 @@ function create(host, data, districts, label, handlers, helpers) {
                 spin.polar *= .93;
             }
         }
-        cameraMemory.set(host.id, {...view});
+        cameraMemory.set(memoryKey, {...view});
         target.set(centre.x, 0, centre.z + .3);
         camera.position.set(
             target.x + view.radius * Math.sin(view.polar) * Math.sin(view.azimuth),

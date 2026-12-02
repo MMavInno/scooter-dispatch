@@ -59,15 +59,19 @@ class City:
 
     def __init__(
         self, districts: list[District], roads: list[list[str]], speed: float,
-        traffic: tuple[Traffic, ...],
+        traffic: tuple[Traffic, ...], lengths: dict[Road, float] | None = None,
+        minutes: dict[tuple[str, str], float] | None = None,
     ):
+        """Roads default to straight lines at a constant speed. Shared benchmark cases give each
+        road a length and a travel time per direction instead."""
         self.districts = {district.id: district for district in districts}
         self.roads = [road_key(*road) for road in roads]
         self.speed = speed / 60
         self.neighbors = {district.id: {} for district in districts}
         self.traffic = {road: [] for road in self.roads}
+        self.minutes = minutes
         for start, end in self.roads:
-            length = self.straight_line_distance(start, end)
+            length = lengths[(start, end)] if lengths else self.straight_line_distance(start, end)
             self.neighbors[start][end] = length
             self.neighbors[end][start] = length
         for period in traffic:
@@ -85,6 +89,9 @@ class City:
     @lru_cache(maxsize=16384)
     def edge_minutes(self, origin: str, destination: str, departure: int) -> int:
         """Integrate speed across traffic boundaries, then round arrival up."""
+        if self.minutes is not None:
+            # Whole minutes rounded up never run ahead of the shared evaluator's replay.
+            return max(1, math.ceil(self.minutes[(origin, destination)] - 1e-9))
         remaining = self.neighbors[origin][destination]
         clock = departure
         for period in self.traffic[road_key(origin, destination)]:
@@ -186,6 +193,7 @@ class Scenario:
     incidents: tuple[Incident, ...]
     targets: dict[str, int] | None = None
     next_morning: bool = False
+    minute_ticks: int = 1  # simulation steps per real minute; shared benchmark cases use finer steps
 
 
 def load_scenario(path: Path | None = None) -> Scenario:

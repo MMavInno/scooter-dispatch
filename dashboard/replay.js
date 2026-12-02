@@ -24,64 +24,75 @@ function setupButtonLight(parentElement, signal) {
     }, {signal, passive: true});
 }
 const mountedReplays = new WeakMap();
-const INTRO_KEY = "scooter-dispatch-intro-seen";
-
-function introSeen() {
-    if (globalThis.__scooterIntroSeen) return true;
-    try {
-        return sessionStorage.getItem(INTRO_KEY) === "1";
-    } catch {
-        return false;
-    }
-}
-
-// A launch screen shown once per browser session; the map's camera flight waits for it.
-function setupIntro(parentElement, data, signal) {
-    const intro = parentElement.querySelector("#intro");
+// Start menu: the shared benchmark on one side, our benchmarks on the other.
+function setupLauncher(parentElement, data, setTriggerValue, signal) {
+    const launcher = parentElement.querySelector("#launcher");
     const root = parentElement.querySelector(".dashboard");
-    if (!intro || !root) return;
-    if (introSeen()) {
-        intro.remove();
-        globalThis.__scooterIntroActive = false;
-        return;
-    }
-    globalThis.__scooterIntroActive = true;
-    const scooters = data.districts.reduce((sum, district) => sum + district.scooters, 0);
-    const facts = [[scooters, "scooters"], [data.trucks.length, "vans"], [data.districts.length, "districts"], [data.roads.length, "roads"]];
-    parentElement.querySelector("#intro-facts").replaceChildren(...facts.map(([value, label]) => {
-        const fact = element("div");
-        fact.append(element("dd", "", String(value)), element("dt", "", label));
-        return fact;
-    }));
-    intro.hidden = false;
-    root.classList.add("has-intro");
-    const start = parentElement.querySelector("#intro-start");
-    requestAnimationFrame(() => start.focus({preventScroll: true}));
-    let leaving = false;
-    const leave = () => {
-        if (leaving) return;
-        leaving = true;
-        globalThis.__scooterIntroSeen = true;
-        try {
-            sessionStorage.setItem(INTRO_KEY, "1");
-        } catch {
-            // Without storage the intro may show again after a reload.
-        }
-        intro.classList.add("is-leaving");
+    const menuButton = parentElement.querySelector("#menu-button");
+    if (!launcher || !root) return;
+    const hasCatalog = Array.isArray(data.catalog) && data.catalog.length && setTriggerValue;
+    menuButton.hidden = !hasCatalog;
+    const open = Boolean(hasCatalog && data.menu);
+    launcher.hidden = !open;
+    launcher.classList.remove("is-leaving");
+    root.classList.toggle("has-launcher", open);
+    globalThis.__scooterIntroActive = open;
+    if (!hasCatalog) return;
+    menuButton.addEventListener("click", () => setTriggerValue("open_menu", Date.now()), {signal});
+    if (!open) return;
+    const pick = id => {
+        launcher.classList.add("is-leaving");
         root.classList.add("is-entering");
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        setTimeout(() => {
-            intro.remove();
-            root.classList.remove("has-intro", "is-entering");
-            globalThis.__scooterIntroActive = false;
-            window.dispatchEvent(new CustomEvent("scooter-intro-done"));
-        }, reduced ? 0 : 1100);
+        setTimeout(() => setTriggerValue("scenario_pick", id), reduced ? 0 : 420);
     };
-    start.addEventListener("click", leave, {signal});
-    parentElement.querySelector("#intro-skip").addEventListener("click", leave, {signal});
-    document.addEventListener("keydown", event => {
-        if (event.key === "Escape") leave();
-    }, {signal});
+    for (const group of ["shared", "ours"]) {
+        const items = data.catalog.filter(item => item.group === group);
+        const sections = [...new Set(items.map(item => item.section))];
+        parentElement.querySelector("#" + group + "-list").replaceChildren(...sections.map(section => {
+            const block = element("div", "side-section");
+            block.append(element("h4", "", section));
+            const list = element("div", "side-items" + (group === "shared" && section !== "Control" ? " is-chips" : ""));
+            for (const item of items.filter(entry => entry.section === section)) {
+                const button = element("button", "case-button");
+                button.type = "button";
+                button.title = item.summary;
+                if (item.id === data.selected) button.setAttribute("aria-current", "true");
+                button.append(element("span", "case-label", item.label));
+                if (!list.classList.contains("is-chips")) button.append(element("span", "case-summary", item.summary));
+                button.addEventListener("click", () => pick(item.id), {signal});
+                list.append(button);
+            }
+            block.append(list);
+            return block;
+        }));
+        const suite = data.suites?.[group];
+        const stats = parentElement.querySelector("#" + group + "-stats");
+        if (!suite) {
+            stats.replaceChildren();
+            continue;
+        }
+        const groups = Object.values(suite);
+        const total = groups.reduce((sum, entry) => sum + entry.cases, 0);
+        const done = key => groups.reduce((sum, entry) => sum + (entry[key]?.complete ?? 0), 0);
+        const km = key => {
+            const rows = groups.filter(entry => entry[key]?.mean_distance_km != null);
+            return rows.reduce((sum, entry) => sum + entry[key].mean_distance_km * entry[key].complete, 0) /
+                Math.max(1, rows.reduce((sum, entry) => sum + entry[key].complete, 0));
+        };
+        const ours = km("annealing");
+        const theirs = km("shared_greedy");
+        const cells = [
+            [done("annealing") + " / " + total, "solved by our planner"],
+            [done("shared_greedy") + " / " + total, "solved by their greedy"],
+            [(theirs ? Math.round((1 - ours / theirs) * 100) : 0) + "%", "fewer km than their greedy"],
+        ];
+        stats.replaceChildren(...cells.map(([value, label]) => {
+            const cell = element("div");
+            cell.append(element("dd", "", value), element("dt", "", label));
+            return cell;
+        }));
+    }
 }
 
 function element(tag, className, value) {
@@ -384,7 +395,7 @@ function renderFleet(host, plan, trucks, truckStates, districts, minute, clock, 
     host.replaceChildren(...cards);
 }
 
-function renderRouteSheets(host, trucks, run, districts, clock) {
+function renderRouteSheets(host, trucks, run, districts, clock, tick = 1) {
     const sheets = trucks.map(truck => {
         const {roads, stops} = run.fleet[truck.id];
         const sheet = element("details", "van-sheet");
@@ -400,7 +411,7 @@ function renderRouteSheets(host, trucks, run, districts, clock) {
         ].sort((a, b) => a.start - b.start);
         for (const item of entries) {
             list.append(element("li", "", clock(item.start) + "–" + clock(item.end) +
-                " · " + (item.end - item.start) + " min · " + item.text));
+                " · " + Math.round((item.end - item.start) / (tick || 1) * 10) / 10 + " min · " + item.text));
         }
         sheet.append(entries.length ? list : element("p", "", "No assigned stops."));
         return sheet;
@@ -418,8 +429,10 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
         const text = String(value);
         if (node.textContent !== text) node.textContent = text;
     };
+    const tick = data.tick || 1;
+    const minutesOf = ticks => Math.round(ticks / tick * 10) / 10;
     const clock = (minute, showSeconds = false) => {
-        const totalSeconds = Math.floor((data.start + minute) * 60 + 1e-7);
+        const totalSeconds = Math.floor((data.start + minute / tick) * 60 + 1e-7);
         const hours = String(Math.floor(totalSeconds / 3600) % 24).padStart(2, "0");
         const minutes = String(Math.floor(totalSeconds / 60) % 60).padStart(2, "0");
         const seconds = String(totalSeconds % 60).padStart(2, "0");
@@ -429,6 +442,12 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     const trucks = data.trucks.map((truck, index) => ({...truck, color: TRUCK_COLORS[index % TRUCK_COLORS.length]}));
     const demo = data.closureDemo;
     const mapData = {...data, trucks};
+    const order = data.districts.map(district => district.id);
+    for (const run of Object.values(data.runs)) {
+        run.frames = run.frames.map(frame => Array.isArray(frame.inventory)
+            ? {...frame, inventory: Object.fromEntries(order.map((id, index) => [id, frame.inventory[index]]))}
+            : frame);
+    }
     const runs = Object.fromEntries(Object.entries(data.runs).map(([name, run]) => [name, prepareRun(run, districts)]));
     const initialTargets = runs.annealing.plans[0].targets;
     const initialInventory = runs.annealing.frames[0].inventory;
@@ -437,7 +456,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
             ? district : largest);
     let selectedDistrict = Object.hasOwn(districts, data.position?.district) ? data.position.district : initialDistrict;
     let selectedTruck = trucks.some(truck => truck.id === data.position?.truck) ? data.position.truck : null;
-    globalThis.__scooterIntroActive = !introSeen() && Boolean(parentElement.querySelector("#intro"));
+    globalThis.__scooterIntroActive = Boolean(data.menu && data.catalog && setTriggerValue);
     const views = {
         dispatch: createMap(byId("dispatch-map"), mapData, districts, "Dispatch map with selectable vans and districts", {
             onDistrict: id => {
@@ -456,7 +475,8 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     const listen = (id, event, handler) => byId(id).addEventListener(event, handler, {signal: controller.signal});
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setupButtonLight(parentElement, controller.signal);
-    setupIntro(parentElement, data, controller.signal);
+    setupLauncher(parentElement, data, setTriggerValue, controller.signal);
+    showVerified();
     byId("pillar-key").hidden = !byId("dispatch-map").classList.contains("is-3d");
 
     let minute = data.position?.minute ?? 0;
@@ -519,7 +539,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     byId("road-controls").hidden = !liveRoads && !data.incidents.length;
     byId("live-road-controls").hidden = !liveRoads;
     byId("jump-to-incident").hidden = !data.incidents.length;
-    byId("replay-closure").hidden = !data.closureAvailable || (!demo && !setTriggerValue);
+    byId("replay-closure").hidden = !data.closureAvailable || (!demo && !setTriggerValue) || Boolean(data.verified);
     const roadLabel = road => road.map(id => districts[id].name).join(" ↔ ");
     const options = data.roads.map(road => {
         const option = element("option", "", roadLabel(road));
@@ -532,7 +552,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     if (demo) {
         const routeNames = roads => [roads[0][0], ...roads.map(([, end]) => end)]
             .map(id => districts[id].name).join(" → ");
-        const delay = demo.detourEta - demo.originalEta;
+        const delay = minutesOf(demo.detourEta - demo.originalEta);
         set("closure-detail", clock(demo.minute) + " · " + roadLabel(demo.road) + " closed · Van " + demo.truck +
             " delivery to " + districts[demo.destination].name);
         set("original-eta", clock(demo.originalEta));
@@ -540,6 +560,26 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
         set("eta-change", (delay > 0 ? "+" : "") + delay + " min");
         set("original-path", routeNames(demo.originalRoads));
         set("detour-path", routeNames(demo.detourRoads));
+    }
+
+    function showVerified() {
+        const box = byId("verified");
+        const result = data.verified;
+        box.hidden = !result;
+        if (!result) return;
+        const rows = [["annealing", "Annealing"], ["greedy", "Greedy"], ["shared_greedy", "Their greedy"]];
+        const ours = result.annealing;
+        set("verified-status", !ours.valid ? "Rejected" : ours.complete ? "Complete" : ours.unmet_target + " short");
+        byId("verified-status").dataset.state = !ours.valid ? "bad" : ours.complete ? "good" : "warn";
+        byId("verified-grid").replaceChildren(...rows.map(([key, label]) => {
+            const row = element("div", "verified-row");
+            const value = result[key];
+            const text = !value ? "—" : !value.valid ? "invalid" :
+                value.makespan_minutes + " min · " + value.distance_km + " km" + (value.complete ? "" : " · " + value.unmet_target + " short");
+            row.append(element("dt", "", label), element("dd", "", text));
+            if (key === "annealing") row.classList.add("is-ours");
+            return row;
+        }));
     }
 
     function showResults() {
@@ -551,7 +591,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
         for (const [strategy, run] of Object.entries(runs)) {
             const result = run.results;
             const rentals = data.hasRentals ? result.served + "/" + total + " served · " : "";
-            const makespan = result.makespan_minutes === null ? "Incomplete" : result.makespan_minutes + " min makespan";
+            const makespan = result.makespan_minutes === null ? "Incomplete" : minutesOf(result.makespan_minutes) + " min makespan";
             set(strategy + "-final", rentals + result.distance_km.toFixed(2) + " km · " +
                 result.unresolved_scooters + " below target · " + makespan);
             const readiness = result.period_readiness;
@@ -563,7 +603,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
                 });
                 set(strategy + "-readiness", "Opening stock shortfalls · " + shortfalls.join(" · "));
             }
-            renderRouteSheets(byId(strategy + "-route-sheets"), trucks, run, districts, clock);
+            renderRouteSheets(byId(strategy + "-route-sheets"), trucks, run, districts, clock, tick);
         }
         set("comparison-outcome", data.hasRentals
             ? "Results include the full replay. The figures under each map follow the slider."
@@ -687,7 +727,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
 
     function advance(now) {
         if (previousAnimationTime !== undefined) {
-            minute = Math.min(data.duration, minute + (now - previousAnimationTime) * Number(speed.value) / 1000);
+            minute = Math.min(data.duration, minute + (now - previousAnimationTime) * Number(speed.value) * tick / 1000);
         }
         previousAnimationTime = now;
         render();

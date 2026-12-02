@@ -1,0 +1,21 @@
+{
+  "stress": {
+    "cases": 6,
+    "greedy": {
+      "complete": 4,
+      "mean_makespan_minutes": 208.45,
+      "mean_distance_km": 185.37
+    },
+    "annealing": {
+      "complete": 4,
+      "mean_makespan_minutes": 212.06,
+      "mean_distance_km": 174.88
+    },
+    "shared_greedy": {
+      "complete": 4,
+      "mean_makespan_minutes": 217.47,
+      "mean_distance_km": 182.73
+    },
+    "mean_runtime_s": 0.39
+  }
+}
