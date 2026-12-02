@@ -1,12 +1,14 @@
 # Scooter Dispatch
 
-<img src="docs/images/app-icon.webp" alt="Scooter Dispatch icon" width="96" align="left">
+<img src="docs/images/app-icon-black.webp" alt="Scooter Dispatch icon" width="96" align="left">
 A dispatcher dashboard for shared scooters. Pick a benchmark from the start
 menu, watch the vans rebalance a 3D city, close roads while they drive, and
 compare Greedy and Simulated Annealing on the same inputs. Every shared
 benchmark route is checked by the shared benchmark's own evaluator.
 
 <br clear="left">
+
+**[Try the offline replay](#try-the-offline-replay)** · [Run locally](#local-setup) · [Benchmark results](#measured-benchmark-results) · [Team MMMDS](#team-mmmds)
 
 ![The workday city in the morning: vans on their routes, scooters parked at each district and the dispatch rail on the right](docs/images/dispatch-day.jpg)
 
@@ -87,6 +89,16 @@ in the Hard benchmark. The map highlights the closed road, shows the original
 and revised routes, and displays their delivery ETAs.
 
 ![The 07:06 closure replay: the closed road is striped red, Van 2 follows its detour, and the panel shows the original ETA 07:32, the detour ETA 07:46 and a 14-minute delay](docs/images/closure-replay.jpg)
+
+<details>
+<summary>Play the 07:06 detour (17 seconds)</summary>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/closure-replay.jpg">
+  <img src="docs/images/readme-closure.gif" alt="Van 2 follows its detour after the 07:06 road closure, and the delivery ETA changes from 07:32 to 07:46" width="100%">
+</picture>
+
+</details>
 
 ### 3. Compare the planners
 
@@ -313,3 +325,15 @@ npm run build
 - **3D models** — Kenney City Kit (Commercial, Suburban, Industrial, Roads), Car Kit, Nature Kit and Retro Urban Kit (CC0), [kenney.nl](https://kenney.nl). The hospital, stadium, fountain, ponds, rivers and scooters are drawn in code.
 - **three.js** — MIT licence. **Fonts** — Geist, Geist Mono and Inter (SIL Open Font License 1.1).
 - **Shared benchmark** — cases and evaluator from the benchmark team of the hackathon, in `benchmarks/shared`.
+
+## Team MMMDS
+
+Introduction to Artificial Intelligence Hackathon · Innopolis University
+
+| Member | Contribution | Email |
+|---|---|---|
+| **Marat Mavlanov**<br>Lead Developer | Core logic, algorithms and simulator | [m.mavlanov@innopolis.university](mailto:m.mavlanov@innopolis.university) |
+| **Maksim Bodulev**<br>Frontend Developer | 3D UI, slides and map optimization | [m.bodulev@innopolis.university](mailto:m.bodulev@innopolis.university) |
+| **S. Stanko**<br>Software Developer | Windows launcher and Simulated Annealing PR | [s.stanko@innopolis.university](mailto:s.stanko@innopolis.university) |
+| **David Danielian**<br>Frontend Developer | Map redesign, CLI and GitHub repository | [d.danielian@innopolis.university](mailto:d.danielian@innopolis.university) |
+| **Mikhail Petrunin**<br>Software Developer | Depot reassignment PR | [m.petrunin@innopolis.university](mailto:m.petrunin@innopolis.university) |
