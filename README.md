@@ -276,6 +276,6 @@ npm run build
 
 - **A\* and Simulated Annealing** — Week 6 of Introduction to Artificial Intelligence at Innopolis University.
 - **City map** — Original procedural city layout from the scenario coordinates.
-- **3D models** — Kenney City Kit and Car Kit (CC0), [kenney.nl](https://kenney.nl).
+- **3D models** — Kenney City Kit (Commercial, Suburban, Industrial, Roads), Car Kit, Nature Kit and Retro Urban Kit (CC0), [kenney.nl](https://kenney.nl). The hospital, stadium, fountain, ponds, rivers and scooters are drawn in code.
 - **three.js** — MIT licence. **Fonts** — Geist, Geist Mono and Inter (SIL Open Font License 1.1).
 - **Shared benchmark** — cases and evaluator from the benchmark team of the hackathon, in `benchmarks/shared`.

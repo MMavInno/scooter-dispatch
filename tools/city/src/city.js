@@ -17,16 +17,16 @@ const SKY = [
     // hour, sun colour, sun, ambient, ground bounce, night (0 day, 1 night)
     [0, "#8ea2ff", .35, .35, "#1a2240", 1],
     [5.5, "#9aa8ff", .45, .42, "#1e2644", .9],
-    [7, "#ffc08a", 2.1, .8, "#5a4a52", .25],
-    [9.5, "#fff4e2", 3.0, 1.05, "#8a8f9a", 0],
-    [16, "#fff0d8", 2.9, 1.0, "#8a8f9a", 0],
-    [18.5, "#ff9a66", 1.9, .75, "#5e4652", .35],
+    [7, "#ffc08a", 1.7, .7, "#5a4a52", .25],
+    [9.5, "#fff4e2", 2.2, .8, "#7d828c", 0],
+    [16, "#fff0d8", 2.1, .78, "#7d828c", 0],
+    [18.5, "#ff9a66", 1.5, .65, "#5e4652", .35],
     [20.5, "#8b97ff", .5, .4, "#1c2442", .95],
     [24, "#8ea2ff", .35, .35, "#1a2240", 1],
 ];
 // Behind the city: near-black navy with slow blue light, and a blue glow under the board.
 const BACKDROP_PALETTE = {base: "#01030a", a: "#3d6dff", b: "#1d3490", c: "#6fa4ff", glow: "#2997ff"};
-const HOME = {wide: {radius: 17, polar: .86, azimuth: -.5}, compact: {radius: 18.5, polar: .8, azimuth: -.5}};
+const HOME = {wide: {radius: 17, polar: .78, azimuth: -.5}, compact: {radius: 18.5, polar: .74, azimuth: -.5}};
 const cameraMemory = new Map();
 let modelsPromise;
 
@@ -78,8 +78,8 @@ function windowGlow(material) {
             const window = x >= canvas.width * .5 && x < canvas.width * .75 && y >= canvas.height * .25 && y < canvas.height * .5;
             const index = (y * canvas.width + x) * 4;
             pixels.data[index] = window ? 255 : 0;
-            pixels.data[index + 1] = window ? 196 : 0;
-            pixels.data[index + 2] = window ? 120 : 0;
+            pixels.data[index + 1] = window ? 180 : 0;
+            pixels.data[index + 2] = window ? 110 : 0;
         }
     }
     context.putImageData(pixels, 0, 0);
@@ -237,7 +237,7 @@ function create(host, data, districts, label, handlers, helpers) {
     renderer.setPixelRatio(pixelRatio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = .95;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -253,7 +253,7 @@ function create(host, data, districts, label, handlers, helpers) {
         vertexShader: "out vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
         fragmentShader: "uniform sampler2D tDiffuse; in vec2 vUv; out vec4 outColor; void main() { vec4 c = texture(tDiffuse, vUv); bvec4 bad = bvec4(isnan(c.r) || isinf(c.r), isnan(c.g) || isinf(c.g), isnan(c.b) || isinf(c.b), isnan(c.a) || isinf(c.a)); outColor = any(bad) ? vec4(0.0, 0.0, 0.0, 1.0) : min(c, vec4(24.0)); }",
     })));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .55, .5, .82);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .55, .5, .92);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
 
@@ -366,7 +366,7 @@ function create(host, data, districts, label, handlers, helpers) {
         void backdropColour;
         const light = new THREE.Color(scene.background).getHSL({}).l > .5;
         contact.material.opacity = light ? .35 : 1;
-        bloom.threshold = light ? 1.05 : .82;
+        bloom.threshold = light ? 1.05 : .92;
     };
     window.addEventListener("scooter-theme", applyTheme);
     underGlow.rotation.x = -Math.PI / 2;
@@ -387,7 +387,7 @@ function create(host, data, districts, label, handlers, helpers) {
 
     // Streets: kerb, asphalt and lane markings, with a paved plaza at each district.
     const kerb = new THREE.MeshStandardMaterial({color: 0xbfc2c0, roughness: .9});
-    const asphalt = new THREE.MeshStandardMaterial({color: 0x3b3f48, roughness: .85});
+    const asphalt = new THREE.MeshStandardMaterial({color: 0x474c57, roughness: .85});
     const laneTexture = canvasTexture(64, 8, context => {
         context.fillStyle = "#fff";
         context.fillRect(0, 2, 30, 4);
@@ -401,9 +401,16 @@ function create(host, data, districts, label, handlers, helpers) {
         board.add(mesh);
         return mesh;
     };
-    addRibbon(roadLines, .66 * unit, kerb, .012);
-    addRibbon(roadLines, .5 * unit, asphalt, .02);
+    addRibbon(roadLines, .72 * unit, kerb, .012);
+    addRibbon(roadLines, .56 * unit, asphalt, .02);
     addRibbon(roadLines, .035 * Math.max(unit, .6), lane, .024);
+    const edgeLines = roadLines.flatMap(([[ax, az], [bx, bz]]) => {
+        const length = Math.hypot(bx - ax, bz - az) || 1;
+        const ox = -(bz - az) / length * .24 * unit;
+        const oz = (bx - ax) / length * .24 * unit;
+        return [[[ax + ox, az + oz], [bx + ox, bz + oz]], [[ax - ox, az - oz], [bx - ox, bz - oz]]];
+    });
+    addRibbon(edgeLines, .018 * Math.max(unit, .6), new THREE.MeshBasicMaterial({color: 0xe9e9e4, transparent: true, opacity: .55, depthWrite: false}), .023);
     const plazaGeometry = new THREE.CylinderGeometry(.62 * unit, .62 * unit, .03, 48);
     const plazaMaterial = new THREE.MeshStandardMaterial({color: 0xcfd1cc, roughness: .85});
     const junctionGeometry = new THREE.CircleGeometry(.46 * unit, 40);
@@ -537,14 +544,17 @@ function create(host, data, districts, label, handlers, helpers) {
         let seed = [...data.name].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 0x5eed);
         const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
         const pick = list => list[Math.floor(random() * list.length)];
-        const roadHalf = .33 * unit;
+        const roadHalf = .37 * unit;
         const plazaR = .62 * unit;
         const lot = Math.max(unit, .55);
         const occupied = [];
+        const wet = [];
+        const inWater = (x, z, r = 0) => wet.some(area => area(x, z, r));
         const nearPlaza = (x, z, r) => Object.values(points).some(([px, pz]) => Math.hypot(x - px, z - pz) < plazaR + r + .05);
         const nearRoad = (x, z, r, skip = -1) => roadLines.some((line, index) => index !== skip && distanceToSegment(x, z, line).distance < roadHalf + r);
         const inside = (x, z, r) => x - r > bounds.minX + .12 && x + r < bounds.maxX - .12 && z - r > bounds.minZ + .12 && z + r < bounds.maxZ - .12;
         const free = (x, z, r, skip) => inside(x, z, r) && !nearPlaza(x, z, r) && !nearRoad(x, z, r * .9, skip) &&
+            !inWater(x, z, r) &&
             occupied.every(spot => Math.hypot(spot.x - x, spot.z - z) > spot.r + r);
         const claim = (x, z, r) => occupied.push({x, z, r});
 
@@ -563,16 +573,216 @@ function create(host, data, districts, label, handlers, helpers) {
         const houses = "acghijklmq".split("").map(n => "building-type-" + n);
         const towers = "abcdefghijklm".split("").map(n => "low-detail-building-" + n);
         const industrial = ["industrial-building-h", "industrial-building-i", "industrial-building-j", "industrial-building-k", "industrial-building-s"];
-        const trees = ["tree-large", "tree-small"];
+        const trees = ["tree-large", "tree-small", "nature-tree_oak", "nature-tree_detailed", "nature-tree_default", "nature-tree_fat", "nature-tree_cone"];
+        // Nature Kit trees are about twice the size of the suburban ones.
+        const addTree = (x, z, factor) => {
+            const name = pick(trees);
+            batch.add(name, x, z, factor * (name.startsWith("nature") ? .5 : 1), random() * 6);
+        };
+        const edgeAt = (x, z) => Math.min(x - bounds.minX, bounds.maxX - x, z - bounds.minZ, bounds.maxZ - z);
         const spec = (x, z) => {
             const zone = zoneAt(x, z);
             const reach = 2.4 * Math.max(unit, .5);
+            const edge = edgeAt(x, z);
             if (zone.kind === "park" && zone.distance < reach * .75) return {tree: true};
-            if (zone.kind === "business" && zone.distance < reach) return {name: pick(skyscrapers), scale: .4 * lot, gap: .05};
+            // Keep the rim of the board low so the streets stay visible from every side.
+            if (edge < 1.1) return {name: pick(houses), scale: .38 * lot, gap: .12, garden: true};
+            if (zone.kind === "business" && zone.distance < reach) {
+                return edge > 1.6 ? {name: pick(skyscrapers), scale: .4 * lot, gap: .05} : {name: pick(midrise), scale: .46 * lot, gap: .04};
+            }
             if (zone.kind === "housing" && zone.distance < reach) return {name: pick(houses), scale: .4 * lot, gap: .12, garden: true};
             if (zone.kind === "depot" && zone.distance < reach) return {name: pick(industrial), scale: .42 * lot, gap: .1};
             return {name: pick(midrise), scale: .5 * lot, gap: .03};
         };
+
+
+        // Landmarks: a river between two halves of the city, a park with a pond, a hospital and a stadium.
+        const water = new THREE.MeshStandardMaterial({color: 0x2f6f9e, roughness: .12, metalness: .2, emissive: 0x06182a});
+        const findSpot = (radius, accept, tries = 400) => {
+            for (let i = 0; i < tries; i += 1) {
+                const x = bounds.minX + radius + .2 + random() * (bounds.maxX - bounds.minX - 2 * radius - .4);
+                const z = bounds.minZ + radius + .2 + random() * (bounds.maxZ - bounds.minZ - 2 * radius - .4);
+                if (free(x, z, radius) && !inWater(x, z, radius) && accept(x, z)) return [x, z];
+            }
+            return null;
+        };
+        // River: a wide empty band between columns (or rows) of stations becomes water.
+        for (const axis of [0, 1]) {
+            const values = [...new Set(Object.values(points).map(point => +point[axis].toFixed(3)))].sort((a, b) => a - b);
+            const gaps = values.slice(1).map((value, i) => [value - values[i], values[i], value]);
+            if (gaps.length < 3) continue;
+            const typical = gaps.map(gap => gap[0]).sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+            const widest = gaps.reduce((best, gap) => gap[0] > best[0] ? gap : best);
+            if (widest[0] < typical * 1.8) continue;
+            const low = widest[1] + .55 * unit;
+            const high = widest[2] - .55 * unit;
+            if (high - low < .3) continue;
+            const span = axis === 0 ? [low, high, bounds.minZ, bounds.maxZ] : [bounds.minX, bounds.maxX, low, high];
+            const river = new THREE.Mesh(new THREE.PlaneGeometry(span[1] - span[0], span[3] - span[2]), water);
+            river.rotation.x = -Math.PI / 2;
+            river.position.set((span[0] + span[1]) / 2, .008, (span[2] + span[3]) / 2);
+            river.receiveShadow = true;
+            board.add(river);
+            wet.push((x, z, r) => (axis === 0 ? x : z) + r > low - .05 && (axis === 0 ? x : z) - r < high + .05);
+            for (let t = 0; t < 1; t += .08) {
+                for (const bank of [low - .06, high + .06]) {
+                    const along = axis === 0 ? bounds.minZ + .2 + t * (bounds.maxZ - bounds.minZ - .4) : bounds.minX + .2 + t * (bounds.maxX - bounds.minX - .4);
+                    const [x, z] = axis === 0 ? [bank, along] : [along, bank];
+                    if (!nearRoad(x, z, .05) && random() < .7) batch.add(pick(["nature-rock_smallA", "nature-plant_bush", "nature-plant_bushLarge"]), x, z, .45 * lot, random() * 6);
+                }
+            }
+            break;
+        }
+
+        if (parkPoint) {
+            // Pond on the side of the park away from the busiest road, with lilies, rocks and a fountain.
+            const [px, pz] = parkPoint;
+            let best = null;
+            for (let i = 0; i < 16; i += 1) {
+                const angle = i / 16 * Math.PI * 2;
+                const x = px + Math.cos(angle) * (plazaR + .42 * unit);
+                const z = pz + Math.sin(angle) * (plazaR + .42 * unit);
+                const clearance = Math.min(...roadLines.map(line => distanceToSegment(x, z, line).distance));
+                if (!best || clearance > best[2]) best = [x, z, clearance];
+            }
+            const pondR = Math.min(.34 * unit, Math.max(.12, best[2] - roadHalf - .05));
+            if (pondR > .12) {
+                const [qx, qz] = best;
+                const pond = new THREE.Mesh(new THREE.CircleGeometry(pondR, 40), water);
+                pond.rotation.x = -Math.PI / 2;
+                pond.scale.set(1.25, 1, 1);
+                pond.position.set(qx, .02, qz);
+                const rim = new THREE.Mesh(new THREE.RingGeometry(pondR, pondR + .03, 40), new THREE.MeshStandardMaterial({color: 0xb9b3a6, roughness: .9}));
+                rim.rotation.x = -Math.PI / 2;
+                rim.scale.set(1.25, 1, 1);
+                rim.position.set(qx, .021, qz);
+                board.add(pond, rim);
+                claim(qx, qz, pondR * 1.25 + .05);
+                for (let i = 0; i < 5; i += 1) {
+                    const a = random() * Math.PI * 2;
+                    const r = random() * pondR * .7;
+                    batch.add(pick(["nature-lily_large", "nature-lily_small"]), qx + Math.cos(a) * r * 1.25, qz + Math.sin(a) * r, .5 * lot, random() * 6, .04);
+                }
+                for (let i = 0; i < 9; i += 1) {
+                    const a = i / 9 * Math.PI * 2 + random() * .3;
+                    const x = qx + Math.cos(a) * (pondR * 1.25 + .06);
+                    const z = qz + Math.sin(a) * (pondR + .06);
+                    if (!nearRoad(x, z, .03)) batch.add(pick(["nature-rock_smallA", "nature-plant_bush", "nature-flower_redA", "nature-flower_yellowA", "nature-flower_purpleA"]), x, z, .4 * lot, random() * 6);
+                }
+            }
+            // Fountain and benches on the other side of the plaza.
+            const fx = px * 2 - best[0];
+            const fz = pz * 2 - best[1];
+            if (free(fx, fz, .16 * lot) && !inWater(fx, fz, .16)) {
+                const basin = new THREE.Mesh(new THREE.CylinderGeometry(.15 * lot, .16 * lot, .05, 28), new THREE.MeshStandardMaterial({color: 0xd2cdc2, roughness: .8}));
+                basin.position.set(fx, .055, fz);
+                const pool = new THREE.Mesh(new THREE.CircleGeometry(.125 * lot, 28), water);
+                pool.rotation.x = -Math.PI / 2;
+                pool.position.set(fx, .082, fz);
+                basin.castShadow = basin.receiveShadow = true;
+                board.add(basin, pool);
+                batch.add("nature-statue_column", fx, fz, .22 * lot, 0, .08);
+                claim(fx, fz, .17 * lot);
+                for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+                    const x = fx + Math.cos(a) * .27 * lot;
+                    const z = fz + Math.sin(a) * .27 * lot;
+                    if (free(x, z, .04)) {
+                        batch.add("urban-detail-bench", x, z, .18 * lot, -a + Math.PI / 2);
+                        claim(x, z, .05);
+                    }
+                }
+            }
+        }
+
+        const solid = (color, roughness = .8) => new THREE.MeshStandardMaterial({color, roughness});
+        const awayFrom = kinds => (x, z) => {
+            const zone = zoneAt(x, z);
+            return !kinds.includes(zone.kind) && edgeAt(x, z) > .9;
+        };
+        // Hospital: white blocks, a red cross on the roof and a helipad.
+        const hospitalSpot = findSpot(.32 * lot, awayFrom(["business", "depot", "park"]));
+        if (hospitalSpot) {
+            const [hx, hz] = hospitalSpot;
+            const hospital = new THREE.Group();
+            const windows = canvasTexture(64, 64, context => {
+                context.fillStyle = "#f4f5f2";
+                context.fillRect(0, 0, 64, 64);
+                context.fillStyle = "#7fa8c8";
+                for (let y = 8; y < 64; y += 16) context.fillRect(4, y, 56, 6);
+            });
+            const wall = new THREE.MeshStandardMaterial({map: windows, roughness: .7});
+            const main = new THREE.Mesh(new THREE.BoxGeometry(.5 * lot, .34 * lot, .26 * lot), [wall, wall, solid(0xe9eae6), solid(0xe9eae6), wall, wall]);
+            main.position.y = .17 * lot;
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(.2 * lot, .22 * lot, .4 * lot), [wall, wall, solid(0xe9eae6), solid(0xe9eae6), wall, wall]);
+            wing.position.set(.18 * lot, .11 * lot, .06 * lot);
+            const red = solid(0xe0393e, .5);
+            const crossA = new THREE.Mesh(new THREE.BoxGeometry(.12 * lot, .012, .04 * lot), red);
+            const crossB = new THREE.Mesh(new THREE.BoxGeometry(.04 * lot, .012, .12 * lot), red);
+            crossA.position.set(-.1 * lot, .346 * lot, 0);
+            crossB.position.set(-.1 * lot, .346 * lot, 0);
+            const pad = new THREE.Mesh(new THREE.CircleGeometry(.07 * lot, 24), new THREE.MeshStandardMaterial({
+                map: canvasTexture(64, 64, context => {
+                    context.fillStyle = "#3a3f47";
+                    context.beginPath();
+                    context.arc(32, 32, 32, 0, Math.PI * 2);
+                    context.fill();
+                    context.fillStyle = "#ffffff";
+                    context.font = "bold 40px sans-serif";
+                    context.textAlign = "center";
+                    context.textBaseline = "middle";
+                    context.fillText("H", 32, 34);
+                }), transparent: true,
+            }));
+            pad.rotation.x = -Math.PI / 2;
+            pad.position.set(.14 * lot, .346 * lot, 0);
+            for (const mesh of [main, wing]) mesh.castShadow = mesh.receiveShadow = true;
+            hospital.add(main, wing, crossA, crossB, pad);
+            const nearest = roadLines.map(line => distanceToSegment(hx, hz, line)).sort((a, b) => a.distance - b.distance)[0];
+            hospital.rotation.y = Math.round((nearest?.angle ?? 0) / (Math.PI / 2)) * Math.PI / 2;
+            hospital.position.set(hx, .03, hz);
+            board.add(hospital);
+            claim(hx, hz, .34 * lot);
+        }
+        // Stadium: a pitch with white lines inside a running track.
+        const stadiumSpot = findSpot(.36 * lot, awayFrom(["business", "park"]));
+        if (stadiumSpot) {
+            const [sx, sz] = stadiumSpot;
+            const track = new THREE.Mesh(new THREE.CircleGeometry(.34 * lot, 40), solid(0xc8613f, .9));
+            track.scale.set(1.25, .8, 1);
+            const pitch = new THREE.Mesh(new THREE.PlaneGeometry(.52 * lot, .3 * lot), new THREE.MeshStandardMaterial({
+                roughness: .95,
+                map: canvasTexture(128, 74, context => {
+                    context.fillStyle = "#4f9a52";
+                    context.fillRect(0, 0, 128, 74);
+                    context.fillStyle = "#58a65b";
+                    for (let x = 0; x < 128; x += 16) context.fillRect(x, 0, 8, 74);
+                    context.strokeStyle = "#f2f2ee";
+                    context.lineWidth = 2;
+                    context.strokeRect(4, 4, 120, 66);
+                    context.beginPath();
+                    context.moveTo(64, 4);
+                    context.lineTo(64, 70);
+                    context.stroke();
+                    context.beginPath();
+                    context.arc(64, 37, 11, 0, Math.PI * 2);
+                    context.stroke();
+                }),
+            }));
+            for (const [mesh, y] of [[track, .021], [pitch, .024]]) {
+                mesh.rotation.x = -Math.PI / 2;
+                mesh.position.set(sx, y, sz);
+                mesh.receiveShadow = true;
+                board.add(mesh);
+            }
+            const stand = solid(0xd8d9dc);
+            for (const side of [-1, 1]) {
+                const seats = new THREE.Mesh(new THREE.BoxGeometry(.5 * lot, .06 * lot, .06 * lot), stand);
+                seats.position.set(sx, .03 + .03 * lot, sz + side * .3 * lot);
+                seats.castShadow = true;
+                board.add(seats);
+            }
+            claim(sx, sz, .4 * lot);
+        }
 
         // 1. Buildings line both sides of every street and face it.
         roadLines.forEach(([[ax, az], [bx, bz]], roadIndex) => {
@@ -589,7 +799,7 @@ function create(host, data, districts, label, handlers, helpers) {
                         const x = ax + dx * t + nx * side * (roadHalf + .14);
                         const z = az + dz * t + nz * side * (roadHalf + .14);
                         if (free(x, z, .08, roadIndex)) {
-                            batch.add(pick(trees), x, z, (1.1 + random() * .4) * lot, random() * 6);
+                            addTree(x, z, (1.1 + random() * .4) * lot);
                             claim(x, z, .08);
                         }
                         t += .26 * lot;
@@ -610,7 +820,7 @@ function create(host, data, districts, label, handlers, helpers) {
                             const tx = x + dx * (width / 2 + .07);
                             const tz = z + dz * (width / 2 + .07);
                             if (free(tx, tz, .06, roadIndex)) {
-                                batch.add(pick(trees), tx, tz, 1.3 * lot, random() * 6);
+                                addTree(tx, tz, 1.3 * lot);
                                 claim(tx, tz, .06);
                             }
                         }
@@ -631,27 +841,29 @@ function create(host, data, districts, label, handlers, helpers) {
                 const zone = zoneAt(jx, jz);
                 const edge = Math.min(jx - bounds.minX, bounds.maxX - jx, jz - bounds.minZ, bounds.maxZ - jz);
                 if (edge < .75 && zone.kind !== "park") {
-                    const name = pick(towers);
-                    const r = .5 * .85 * lot / 2 + .06;
-                    if (free(jx, jz, r)) {
-                        batch.add(name, jx, jz, (.75 + random() * .25) * lot, Math.round(random() * 4) * Math.PI / 2);
-                        claim(jx, jz, r);
+                    // The rim: gardens, bushes and the odd tree instead of a wall of towers.
+                    if (random() < .35 && free(jx, jz, .07)) {
+                        addTree(jx, jz, (1 + random() * .3) * lot);
+                        claim(jx, jz, .07);
+                    } else if (random() < .4 && free(jx, jz, .06)) {
+                        batch.add(pick(["nature-plant_bush", "nature-plant_bushLarge", "nature-plant_bushDetailed"]), jx, jz, .55 * lot, random() * 6);
+                        claim(jx, jz, .06);
                     }
                 } else if (zone.kind === "depot" && zone.distance < 1.6 && random() < .5) {
-                    const name = random() < .25 ? "industrial-water-tower" : random() < .5 ? "industrial-detail-tank" : pick(["industrial-shipping-container-a", "industrial-shipping-container-b", "industrial-shipping-container-c"]);
+                    const name = random() < .2 ? "industrial-water-tower" : random() < .4 ? "industrial-detail-tank" : random() < .3 ? "urban-detail-dumpster-closed" : pick(["industrial-shipping-container-a", "industrial-shipping-container-b", "industrial-shipping-container-c"]);
                     if (free(jx, jz, .12)) {
                         batch.add(name, jx, jz, .3 * lot, Math.round(random() * 4) * Math.PI / 2);
                         claim(jx, jz, .12);
                     }
                 } else if (zone.kind === "park" && zone.distance < 1.6 * Math.max(unit, .5)) {
                     if (random() < (dense ? .35 : .6) && free(jx, jz, .07) && !nearPlaza(jx, jz, .3)) {
-                        batch.add(pick(trees), jx, jz, (1.1 + random() * .5) * lot, random() * 6);
+                        addTree(jx, jz, (1.1 + random() * .5) * lot);
                         claim(jx, jz, .07);
                     }
                 } else if (random() < .6) {
                     // Inner lots: low buildings of the zone, turned to the nearest street.
                     const nearest = roadLines.map(line => distanceToSegment(jx, jz, line)).sort((a, b) => a.distance - b.distance)[0];
-                    const name = zone.kind === "housing" ? pick(houses) : pick(midrise);
+                    const name = zone.kind === "housing" || edgeAt(jx, jz) < 1.1 ? pick(houses) : pick(midrise);
                     const scale = (zone.kind === "housing" ? .38 : .44) * lot;
                     const size = batch.size(name);
                     const r = Math.max(size.x, size.z) * scale / 2 * .85;
@@ -659,7 +871,7 @@ function create(host, data, districts, label, handlers, helpers) {
                         batch.add(name, jx, jz, scale, Math.round((nearest?.angle ?? 0) / (Math.PI / 2)) * Math.PI / 2);
                         claim(jx, jz, r);
                     } else if (random() < (dense ? .05 : .12) && free(jx, jz, .07) && !nearPlaza(jx, jz, .3)) {
-                        batch.add(pick(trees), jx, jz, (1 + random() * .4) * lot, random() * 6);
+                        addTree(jx, jz, (1 + random() * .4) * lot);
                         claim(jx, jz, .07);
                     }
                 }
@@ -719,18 +931,13 @@ function create(host, data, districts, label, handlers, helpers) {
         board.add(zebra);
         const bulbMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.022 * lot, 10, 8),
             new THREE.MeshBasicMaterial({color: new THREE.Color("#ffd28a").multiplyScalar(3)}), Math.max(1, bulbs.length));
-        const poolMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(.3 * lot, 32),
-            glow("#ffb45c", 0), Math.max(1, bulbs.length));
         const matrix = new THREE.Matrix4();
         bulbs.forEach(([x, y, z], index) => {
             bulbMesh.setMatrixAt(index, matrix.makeTranslation(x, y, z));
-            poolMesh.setMatrixAt(index, matrix.makeRotationX(-Math.PI / 2).setPosition(x, .03, z));
         });
-        bulbMesh.count = poolMesh.count = bulbs.length;
-        poolMesh.renderOrder = 2;
-        board.add(bulbMesh, poolMesh);
+        bulbMesh.count = bulbs.length;
+        board.add(bulbMesh);
         night.bulbs = bulbMesh;
-        night.pools = poolMesh;
         batch.build(board);
 
         // 4. Scooters: parked around each station's plaza, and riding between districts.
@@ -1170,9 +1377,8 @@ function create(host, data, districts, label, handlers, helpers) {
         const dark = Math.min(1, Math.max(0, (light.night - .15) / .6));
         if (night.bulbs) {
             night.bulbs.visible = dark > .2;
-            night.pools.material.opacity = .55 * dark;
         }
-        for (const material of glowMaterials) material.emissiveIntensity = 1.8 * dark;
+        for (const material of glowMaterials) material.emissiveIntensity = .55 * dark;
         dashTexture.offset.x = reducedMotion ? 0 : -(now / 1400) % 1;
         backdrop.position.copy(camera.position);
         if (!reducedMotion) backdrop.material.uniforms.uTime.value = now / 1000;
