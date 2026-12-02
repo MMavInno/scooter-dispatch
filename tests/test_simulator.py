@@ -50,6 +50,16 @@ class RoutingTests(unittest.TestCase):
 
 
 class SimulationTests(unittest.TestCase):
+    def test_swapping_equal_loads_between_destinations_meets_the_deadline(self):
+        scenario = load_scenario(DATA / "assignment_trap.json")
+        runs = compare_strategies(scenario, scenario.seed)
+        self.assertEqual(runs["greedy"].final.shortage, 8)
+        annealed = runs["annealing"]
+        self.assertEqual(annealed.final.inventory, scenario.targets)
+        self.assertEqual(annealed.final.on_trucks, 0)
+        self.assertEqual(annealed.makespan, 5)
+        self.assertAlmostEqual(annealed.final.distance, 3.0)
+
     def test_workday_replays_shared_demand_and_preserves_every_scooter(self):
         scenario = load_scenario()
         requests = generate_requests(scenario, scenario.seed)
