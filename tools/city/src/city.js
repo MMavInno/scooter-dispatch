@@ -23,6 +23,22 @@ const SKY = [
     [20.5, "#8b97ff", .5, .4, "#1c2442", .95],
     [24, "#8ea2ff", .35, .35, "#1a2240", 1],
 ];
+// Backdrop palettes: base colour and three drifting lights.
+const BACKDROPS = [
+    ["graphite", "Graphite", "#000000", "#ffffff", "#9aa3b5", "#d2c2b0"],
+    ["midnight", "Midnight", "#01030a", "#4d7cff", "#2a3f9e", "#8fb1ff"],
+    ["aurora", "Aurora", "#000605", "#2ee6a8", "#7c5cff", "#1fb5ff"],
+    ["sunset", "Sunset", "#070302", "#ff7a45", "#ff3d7f", "#ffc06b"],
+    ["orchid", "Orchid", "#050208", "#a26bff", "#ff5ad1", "#5b6bff"],
+];
+const BACKDROP_KEY = "scooter-dispatch-backdrop";
+function savedBackdrop() {
+    try {
+        return localStorage.getItem(BACKDROP_KEY) ?? BACKDROPS[0][0];
+    } catch {
+        return BACKDROPS[0][0];
+    }
+}
 const HOME = {wide: {radius: 17, polar: .86, azimuth: -.5}, compact: {radius: 18.5, polar: .8, azimuth: -.5}};
 const cameraMemory = new Map();
 let modelsPromise;
@@ -219,12 +235,57 @@ function create(host, data, districts, label, handlers, helpers) {
     });
     const underGlow = new THREE.Mesh(new THREE.PlaneGeometry(boardWidth * 2.4, boardDepth * 2.4),
         new THREE.MeshBasicMaterial({map: glowTexture, transparent: true, depthWrite: false}));
-    // The page theme sets the backdrop and the glow under the board.
+    underGlow.visible = false;
+    // Behind the city: a black dome with slow, soft light drifting across it.
+    const backdrop = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+            uTime: {value: 0}, uResolution: {value: new THREE.Vector2(1, 1)}, uBase: {value: new THREE.Color(BACKDROP)},
+            uA: {value: new THREE.Color()}, uB: {value: new THREE.Color()}, uC: {value: new THREE.Color()},
+        },
+        vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: `
+            uniform float uTime; uniform vec2 uResolution; uniform vec3 uBase; uniform vec3 uA; uniform vec3 uB; uniform vec3 uC;
+            float light(vec2 p, vec2 c, float r) { vec2 d = p - c; return exp(-dot(d, d) / (r * r)); }
+            void main() {
+                vec2 uv = gl_FragCoord.xy / uResolution;
+                vec2 p = uv - 0.5;
+                p.x *= uResolution.x / uResolution.y;
+                float t = uTime * 0.11;
+                vec2 a = vec2(0.62 * sin(t * 0.9), 0.30 * cos(t * 0.7) + 0.10);
+                vec2 b = vec2(0.70 * cos(t * 0.6 + 2.0), 0.28 * sin(t * 0.8 + 1.0) - 0.12);
+                vec2 c = vec2(0.45 * sin(t * 0.5 + 4.0), 0.36 * cos(t * 0.45 + 3.0));
+                vec3 colour = uBase;
+                colour += uA * 0.20 * light(p, a, 0.42);
+                colour += uB * 0.16 * light(p, b, 0.50);
+                colour += uC * 0.10 * light(p, c, 0.34);
+                colour *= 1.0 - 0.55 * smoothstep(0.35, 0.95, length(uv - 0.5) * 1.35);
+                float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+                gl_FragColor = vec4(colour + (grain - 0.5) * 0.006, 1.0);
+            }`,
+    }));
+    const setBackdrop = id => {
+        const palette = BACKDROPS.find(entry => entry[0] === id) ?? BACKDROPS[0];
+        const uniforms = backdrop.material.uniforms;
+        uniforms.uBase.value.set(palette[2]);
+        uniforms.uA.value.set(palette[3]);
+        uniforms.uB.value.set(palette[4]);
+        uniforms.uC.value.set(palette[5]);
+        scene.background.set(palette[2]);
+        for (const swatch of host.querySelectorAll("[data-backdrop]")) swatch.setAttribute("aria-checked", String(swatch.dataset.backdrop === palette[0]));
+    };
+    const onBackdrop = event => setBackdrop(event.detail);
+    window.addEventListener("scooter-backdrop", onBackdrop);
+    backdrop.renderOrder = -1;
+    backdrop.frustumCulled = false;
+    scene.add(backdrop);
+    // The page theme sets the backdrop colour.
     const applyTheme = () => {
         const styles = getComputedStyle(host);
-        const backdrop = styles.getPropertyValue("--scene-bg").trim();
+        const backdropColour = styles.getPropertyValue("--scene-bg").trim();
         const accent = styles.getPropertyValue("--accent").trim();
-        if (backdrop) scene.background.set(backdrop);
+        void backdropColour;
         if (accent) underGlow.material.color.set(accent);
         const light = new THREE.Color(scene.background).getHSL({}).l > .5;
         contact.material.opacity = light ? .35 : 1;
@@ -535,12 +596,34 @@ function create(host, data, districts, label, handlers, helpers) {
     });
     controls.lastChild.setAttribute("aria-pressed", "false");
     const hint = element("p", "map-hint", "Drag to orbit · Ctrl + scroll to zoom");
+    const picker = element("div", "backdrop-picker");
+    picker.setAttribute("role", "radiogroup");
+    picker.setAttribute("aria-label", "Background");
+    picker.append(element("span", "backdrop-label", "Background"));
+    for (const [id, name, base, a, b] of BACKDROPS) {
+        const swatch = element("button", "backdrop-swatch");
+        swatch.type = "button";
+        swatch.title = name;
+        swatch.dataset.backdrop = id;
+        swatch.setAttribute("role", "radio");
+        swatch.setAttribute("aria-label", name + " background");
+        swatch.style.setProperty("--swatch", `radial-gradient(circle at 30% 30%, ${a}, ${b} 55%, ${base})`);
+        swatch.addEventListener("click", () => {
+            try {
+                localStorage.setItem(BACKDROP_KEY, id);
+            } catch {
+                // The choice then lasts for this page only.
+            }
+            window.dispatchEvent(new CustomEvent("scooter-backdrop", {detail: id}));
+        });
+        picker.append(swatch);
+    }
     const loader = element("div", "map-loader");
     loader.append(element("span", "map-loader-bar"), element("span", "", "Building the city"));
     host.classList.add("is-3d");
     host.classList.toggle("is-compact", !wide);
     host.classList.remove("is-ready");
-    host.replaceChildren(canvas, labelLayer, controls, hint, loader);
+    host.replaceChildren(canvas, labelLayer, controls, hint, loader, ...(wide ? [picker] : []));
 
     const pointers = new Map();
     let pinch = 0;
@@ -591,6 +674,7 @@ function create(host, data, districts, label, handlers, helpers) {
         renderer.setSize(width, height, false);
         composer.setSize(width, height);
         composer.setPixelRatio(pixelRatio);
+        backdrop.material.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
     };
@@ -778,6 +862,8 @@ function create(host, data, districts, label, handlers, helpers) {
         bloom.strength = .45 + .5 * light.night;
         for (const lamp of lamps) lamp.visible = light.night > .3;
         dashTexture.offset.x = reducedMotion ? 0 : -(now / 1400) % 1;
+        backdrop.position.copy(camera.position);
+        if (!reducedMotion) backdrop.material.uniforms.uTime.value = now / 1000;
         laneTexture.offset.x = 0;
 
         applyState(now);
@@ -788,6 +874,7 @@ function create(host, data, districts, label, handlers, helpers) {
     let loop = requestAnimationFrame(frameLoop);
     resize();
     applyTheme();
+    setBackdrop(savedBackdrop());
 
     const update = state => {
         current = state;
@@ -795,6 +882,7 @@ function create(host, data, districts, label, handlers, helpers) {
     update.dispose = () => {
         disposed = true;
         window.removeEventListener("scooter-theme", applyTheme);
+        window.removeEventListener("scooter-backdrop", onBackdrop);
         cancelAnimationFrame(loop);
         resizeObserver.disconnect();
         visibility.disconnect();

@@ -180,7 +180,7 @@
 .dashboard .primary-button:hover { transform: translateY(-1px); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .15), 0 0 0 1px rgba(255, 255, 255, .4), 0 10px 30px color-mix(in srgb, var(--accent) 45%, transparent); }
 .dashboard .secondary-button { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
 .dashboard .secondary-button:hover { background: var(--raise); border-color: rgba(255, 255, 255, .2); transform: translateY(-1px); }
-.dashboard :is(.primary-button, .secondary-button, .van-button, .period-button, .view-switch button, .map-control, .theme-option):active {
+.dashboard :is(.primary-button, .secondary-button, .van-button, .period-button, .view-switch button, .map-control):active {
     transform: scale(.97) translateY(1px);
     transition-duration: .08s;
 }
@@ -616,55 +616,14 @@
     .dashboard *, .dashboard *::before, .dashboard *::after { animation: none !important; transition: none !important; }
 }
 
-/* Appearance menu */
-.appearance { position: relative; }
-.dashboard .icon-button { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; padding: .48rem .75rem; }
-.icon-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.icon-button svg path { fill: currentColor; stroke: none; }
-.appearance-panel {
-    position: absolute;
-    right: 0;
-    top: calc(100% + .5rem);
-    z-index: 20;
-    width: min(21rem, calc(100vw - 2rem));
-    padding: .9rem;
-    border: 1px solid var(--glass-line);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--surface) 96%, transparent);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
-    box-shadow: 0 24px 60px var(--shadow);
-    animation: pop-in .28s var(--ease);
-}
-@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
-.appearance-title { color: var(--faint); font: 500 .66rem var(--mono); text-transform: var(--label-case, uppercase); letter-spacing: .07em; margin: 0 0 .5rem; }
-.theme-options { display: grid; gap: .3rem; }
-.dashboard .theme-option {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    width: 100%;
-    padding: .42rem .5rem;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--ink);
-    font-size: .82rem;
-    text-align: left;
-    transition: background-color .2s, border-color .2s;
-}
-.dashboard .theme-option:hover { background: var(--accent-soft); }
-.dashboard .theme-option[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.theme-swatch { flex: none; width: 1.6rem; height: 1.1rem; border-radius: 3px; background: linear-gradient(135deg, var(--swatch-bg) 50%, var(--swatch-accent) 50%); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .35); }
-
 /* Hover light: a soft spot follows the pointer inside the button (position set from script). */
-.dashboard :is(.primary-button:not(.closure-button), .secondary-button, .van-button, .period-button, .view-switch button, .map-control, .theme-option) {
+.dashboard :is(.primary-button:not(.closure-button), .secondary-button, .van-button, .period-button, .view-switch button, .map-control) {
     position: relative;
     isolation: isolate;
     --spot: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .dashboard .primary-button:not(.closure-button) { --spot: rgba(255, 255, 255, .6); }
-.dashboard :is(.primary-button:not(.closure-button), .secondary-button, .van-button, .period-button, .view-switch button, .map-control, .theme-option)::after {
+.dashboard :is(.primary-button:not(.closure-button), .secondary-button, .van-button, .period-button, .view-switch button, .map-control)::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -676,14 +635,14 @@
     transition: opacity .3s var(--ease);
 }
 .dashboard .primary-button:not(.closure-button)::after { z-index: 0; mix-blend-mode: soft-light; }
-.dashboard :is(.primary-button:not(.closure-button), .secondary-button, .van-button, .period-button, .view-switch button, .map-control, .theme-option):hover::after { opacity: 1; }
+.dashboard :is(.primary-button:not(.closure-button), .secondary-button, .van-button, .period-button, .view-switch button, .map-control):hover::after { opacity: 1; }
 .dashboard .primary-button:not(.closure-button):active { box-shadow: inset 0 2px 6px rgba(0, 0, 0, .25); }
 #play-button::before { transition: transform .25s var(--ease); }
 #play-button:hover::before { transform: translateX(2px); }
 .dashboard .closure-button:hover::before { animation-duration: .8s; }
 
-/* Themes. Three dark, minimal looks in the style of product companies. Layout and the
-   Mono buttons are shared; each theme sets its colours and type through tokens. */
+/* Theme in the style of Apple's dark product pages: true black, Inter, link blue.
+   Mono buttons are shared; colour and type are set through tokens. */
 .dashboard[data-theme] {
     --display: var(--sans); --display-vs: normal; --display-case: none; --display-weight: 650; --display-track: -.03em;
     --num: var(--mono); --num-vs: normal; --num-weight: 500; --num-track: -.03em;
@@ -691,22 +650,6 @@
     --btn-bg: var(--ink); --btn-fg: var(--bg);
     --track-fill: var(--ink);
     --glow-a: transparent; --glow-b: transparent;
-}
-
-/* Nothing: pure black, white type, one red signal colour, dot-matrix numerals. */
-.dashboard[data-theme="nothing"] {
-    --bg: #000000; --surface: #0a0a0a; --surface-2: #101010; --raise: #171717;
-    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .17);
-    --ink: #ffffff; --muted: #9b9b9b; --faint: #5f5f5f;
-    --accent: #ffffff; --accent-strong: #ffffff; --accent-soft: rgba(255, 255, 255, .07);
-    --signal: #ff3b30; --closure: #ff3b30; --detour: #ffffff;
-    --map: #000000; --scene-bg: #000000;
-    --glass: rgba(10, 10, 10, .82); --glass-line: rgba(255, 255, 255, .12);
-    --tag-bg: rgba(0, 0, 0, .78); --on-accent: #000000; --shadow: rgba(0, 0, 0, .7);
-    --display: "Doto", var(--mono); --display-vs: "ROND" 100; --display-case: uppercase; --display-weight: 800; --display-track: .03em;
-    --num: "Doto", var(--mono); --num-vs: "ROND" 100; --num-weight: 900; --num-track: .02em;
-    background-image: radial-gradient(rgba(255, 255, 255, .075) 1px, transparent 1.3px);
-    background-size: 18px 18px;
 }
 
 /* Apple style: true black, Inter as the open stand-in for SF Pro, link blue, calm and tight. */
@@ -725,35 +668,11 @@
     --num: var(--sans); --num-weight: 600; --num-track: -.035em;
     --label-case: none;
     --btn-bg: #f5f5f7; --btn-fg: #000000;
-    background-image: radial-gradient(70% 45% at 50% -8%, rgba(41, 151, 255, .09), transparent 65%);
+    background-image: radial-gradient(70% 45% at 50% -8%, rgba(255, 255, 255, .045), transparent 65%);
 }
 .dashboard[data-theme="apple"] :is(.stats dt, .timeline-clock label, .delivery-summary h4, .map-incident dt, .scenario-period, .appearance-title) { font-family: var(--sans); letter-spacing: 0; font-size: .74rem; }
 
-/* Teenage Engineering style: graphite on graph paper, signal orange keys, lowercase labels. */
-.dashboard[data-theme="te"] {
-    --bg: #111111; --surface: #171717; --surface-2: #1c1c1c; --raise: #242424;
-    --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .16);
-    --ink: #e9e9e5; --muted: #8f8f8a; --faint: #5f5f5b;
-    --accent: #ff5a1f; --accent-strong: #ff8a5c; --accent-soft: rgba(255, 90, 31, .13);
-    --signal: #ff5a1f; --closure: #ff3d3d; --detour: #ff5a1f;
-    --map: #111111; --scene-bg: #111111;
-    --glass: rgba(23, 23, 23, .86); --glass-line: rgba(255, 255, 255, .12);
-    --tag-bg: rgba(17, 17, 17, .84); --on-accent: #111111; --shadow: rgba(0, 0, 0, .6);
-    --sans: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
-    --mono: "Space Mono", ui-monospace, monospace;
-    --display: "Space Mono", ui-monospace, monospace; --display-case: lowercase; --display-weight: 700; --display-track: -.03em;
-    --num: "Space Mono", ui-monospace, monospace; --num-weight: 700; --num-track: -.05em;
-    --label-case: lowercase;
-    --btn-bg: #ff5a1f; --btn-fg: #111111;
-    --track-fill: #ff5a1f;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
-    background-size: 24px 24px;
-}
-.dashboard[data-theme="te"] :is(h2, h3) { text-transform: lowercase; letter-spacing: -.02em; }
-
-/* Shared by all three themes. */
+/* Theme layout */
 .dashboard[data-theme] .surface { background: var(--surface); box-shadow: none; border-radius: 4px; }
 .dashboard[data-theme] .map-card { box-shadow: 0 40px 120px rgba(0, 0, 0, .8); }
 .dashboard[data-theme] h1 {
@@ -807,8 +726,6 @@
 .dashboard[data-theme] .routing-grid article::before { color: var(--signal); }
 .dashboard[data-theme] .legend-line.trail { border-color: var(--ink); box-shadow: none; }
 .dashboard[data-theme] .district-tag { border-radius: 3px; }
-.theme-option .theme-name { font-family: var(--preview-font); font-size: .9rem; }
-.theme-option .theme-note { margin-left: auto; color: var(--faint); font: 500 .66rem var(--mono); }
 
 /* Mono buttons: Nothing-style hardware labels. */
 .dashboard[data-buttons="mono"] :is(.primary-button, .secondary-button) {
@@ -835,3 +752,36 @@
 .dashboard[data-buttons="mono"] .primary-button:not(.closure-button)::after { mix-blend-mode: normal; }
 .dashboard[data-theme] .scenario-select label, .dashboard[data-theme] .pace label { font: 500 .68rem var(--mono); text-transform: var(--label-case, uppercase); letter-spacing: .08em; color: var(--faint); }
 .dashboard[data-theme] select { border-radius: 3px; background: var(--bg); }
+
+/* Background picker on the 3D map */
+.backdrop-picker {
+    position: absolute;
+    left: .9rem;
+    top: .9rem;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .4rem .5rem .4rem .7rem;
+    border: 1px solid var(--glass-line);
+    border-radius: 6px;
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    box-shadow: 0 12px 30px var(--shadow);
+}
+.backdrop-label { margin-right: .2rem; color: var(--ink); font: 600 .74rem var(--sans); }
+.dashboard .backdrop-swatch {
+    position: relative;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+    transition: transform .2s var(--ease), box-shadow .2s;
+}
+.dashboard .backdrop-swatch:hover { transform: scale(1.12); }
+.dashboard .backdrop-swatch:active { transform: scale(.94); }
+.dashboard .backdrop-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ink); }

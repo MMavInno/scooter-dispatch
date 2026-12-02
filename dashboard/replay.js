@@ -10,52 +10,10 @@ const DISTRICT_TYPES = {
     district: ["District", "#8eced4", "M-6-6H6V6H-6Z M-2-2H2V2H-2Z"],
 };
 const TRAIL_WINDOWS = [[14, 8, 0.25], [8, 3, 0.56], [3, 0, 1]];
-const THEMES = [
-    ["nothing", "Nothing", "#ff3b30", "#000000", "\"Doto\", monospace", "Doto"],
-    ["apple", "Apple style", "#2997ff", "#000000", "\"Inter\", sans-serif", "Inter"],
-    ["te", "Teenage Engineering style", "#ff5a1f", "#111111", "\"Space Mono\", monospace", "Space Mono"],
-];
-const APPEARANCE_KEY = "scooter-dispatch-theme-v3";
-
-function readAppearance() {
-    try {
-        return JSON.parse(localStorage.getItem(APPEARANCE_KEY)) ?? {};
-    } catch {
-        return {};
-    }
-}
-
-// Themes are presentation only; the choice stays in this browser.
-function setupAppearance(parentElement, signal) {
+// A soft light follows the pointer inside buttons.
+function setupButtonLight(parentElement, signal) {
     const root = parentElement.querySelector(".dashboard");
-    const panel = parentElement.querySelector("#appearance-panel");
-    const toggle = parentElement.querySelector("#appearance-button");
-    if (!root || !panel || !toggle) return;
-    const saved = readAppearance();
-    const apply = theme => {
-        root.dataset.theme = theme;
-        root.dataset.buttons = "mono";
-        try {
-            localStorage.setItem(APPEARANCE_KEY, JSON.stringify({theme}));
-        } catch {
-            // Storage can be unavailable; the choice then lasts for this page only.
-        }
-        for (const option of panel.querySelectorAll("[data-theme-option]")) option.setAttribute("aria-checked", String(option.dataset.themeOption === theme));
-        window.dispatchEvent(new CustomEvent("scooter-theme"));
-    };
-    const theme = THEMES.some(([id]) => id === saved.theme) ? saved.theme : THEMES[0][0];
-    parentElement.querySelector("#theme-options").replaceChildren(...THEMES.map(([id, name, accent, background, font, fontName]) => {
-        const option = element("button", "theme-option");
-        option.type = "button";
-        option.setAttribute("role", "radio");
-        option.dataset.themeOption = id;
-        option.style.setProperty("--swatch-accent", accent);
-        option.style.setProperty("--swatch-bg", background);
-        option.style.setProperty("--preview-font", font);
-        option.append(element("span", "theme-swatch"), element("span", "theme-name", name), element("span", "theme-note", fontName));
-        option.addEventListener("click", () => apply(id), {signal});
-        return option;
-    }));
+    if (!root) return;
     // Feed the pointer position to the hover light on every button.
     root.addEventListener("pointermove", event => {
         const button = event.target.closest?.("button");
@@ -64,18 +22,6 @@ function setupAppearance(parentElement, signal) {
         button.style.setProperty("--mx", event.clientX - box.left + "px");
         button.style.setProperty("--my", event.clientY - box.top + "px");
     }, {signal, passive: true});
-    const open = value => {
-        panel.hidden = !value;
-        toggle.setAttribute("aria-expanded", String(value));
-    };
-    toggle.addEventListener("click", () => open(panel.hidden), {signal});
-    document.addEventListener("pointerdown", event => {
-        if (!panel.hidden && !event.composedPath().some(node => node === panel || node === toggle)) open(false);
-    }, {signal});
-    document.addEventListener("keydown", event => {
-        if (event.key === "Escape") open(false);
-    }, {signal});
-    apply(theme);
 }
 const mountedReplays = new WeakMap();
 
@@ -449,7 +395,7 @@ export default function renderDashboard({parentElement, data, setTriggerValue}) 
     const controller = new AbortController();
     const listen = (id, event, handler) => byId(id).addEventListener(event, handler, {signal: controller.signal});
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setupAppearance(parentElement, controller.signal);
+    setupButtonLight(parentElement, controller.signal);
     byId("pillar-key").hidden = !byId("dispatch-map").classList.contains("is-3d");
 
     let minute = data.position?.minute ?? 0;
