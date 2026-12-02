@@ -11,15 +11,11 @@ const DISTRICT_TYPES = {
 };
 const TRAIL_WINDOWS = [[14, 8, 0.25], [8, 3, 0.56], [3, 0, 1]];
 const THEMES = [
-    ["nothing", "Nothing black", "#ff3b30", "#000000"],
-    ["indigo", "Indigo night", "#8f91ff", "#08090b"],
-    ["ocean", "Midnight ocean", "#3fd5ff", "#060b14"],
-    ["graphite", "Graphite mint", "#4fe0a2", "#0c0d0f"],
-    ["ember", "Ember", "#ff9d4d", "#0f0b09"],
-    ["daylight", "Daylight", "#5457f0", "#eef0f3"],
+    ["nothing", "Nothing", "#ff3b30", "#000000", "\"Doto\", monospace", "Doto"],
+    ["apple", "Apple style", "#2997ff", "#000000", "\"Inter\", sans-serif", "Inter"],
+    ["te", "Teenage Engineering style", "#ff5a1f", "#111111", "\"Space Mono\", monospace", "Space Mono"],
 ];
-const BUTTON_STYLES = [["mono", "Mono"], ["glow", "Glow"], ["solid", "Solid"], ["glass", "Glass"], ["outline", "Outline"]];
-const APPEARANCE_KEY = "scooter-dispatch-appearance-v2";
+const APPEARANCE_KEY = "scooter-dispatch-theme-v3";
 
 function readAppearance() {
     try {
@@ -29,46 +25,35 @@ function readAppearance() {
     }
 }
 
-// Colour themes and button styles are presentation only; the choice stays in this browser.
+// Themes are presentation only; the choice stays in this browser.
 function setupAppearance(parentElement, signal) {
     const root = parentElement.querySelector(".dashboard");
     const panel = parentElement.querySelector("#appearance-panel");
     const toggle = parentElement.querySelector("#appearance-button");
     if (!root || !panel || !toggle) return;
     const saved = readAppearance();
-    const apply = (theme, buttons) => {
+    const apply = theme => {
         root.dataset.theme = theme;
-        root.dataset.buttons = buttons;
+        root.dataset.buttons = "mono";
         try {
-            localStorage.setItem(APPEARANCE_KEY, JSON.stringify({theme, buttons}));
+            localStorage.setItem(APPEARANCE_KEY, JSON.stringify({theme}));
         } catch {
             // Storage can be unavailable; the choice then lasts for this page only.
         }
         for (const option of panel.querySelectorAll("[data-theme-option]")) option.setAttribute("aria-checked", String(option.dataset.themeOption === theme));
-        for (const option of panel.querySelectorAll("[data-button-option]")) option.setAttribute("aria-checked", String(option.dataset.buttonOption === buttons));
         window.dispatchEvent(new CustomEvent("scooter-theme"));
     };
     const theme = THEMES.some(([id]) => id === saved.theme) ? saved.theme : THEMES[0][0];
-    const buttons = BUTTON_STYLES.some(([id]) => id === saved.buttons) ? saved.buttons : BUTTON_STYLES[0][0];
-    parentElement.querySelector("#theme-options").replaceChildren(...THEMES.map(([id, name, accent, background]) => {
+    parentElement.querySelector("#theme-options").replaceChildren(...THEMES.map(([id, name, accent, background, font, fontName]) => {
         const option = element("button", "theme-option");
         option.type = "button";
         option.setAttribute("role", "radio");
         option.dataset.themeOption = id;
         option.style.setProperty("--swatch-accent", accent);
         option.style.setProperty("--swatch-bg", background);
-        option.append(element("span", "theme-swatch"), element("span", "", name));
-        option.addEventListener("click", () => apply(id, root.dataset.buttons), {signal});
-        return option;
-    }));
-    parentElement.querySelector("#button-options").replaceChildren(...BUTTON_STYLES.map(([id, name]) => {
-        const option = element("button", "button-option");
-        option.type = "button";
-        option.setAttribute("role", "radio");
-        option.dataset.buttonOption = id;
-        option.dataset.preview = id;
-        option.append(element("span", "button-sample", "Play"), element("span", "", name));
-        option.addEventListener("click", () => apply(root.dataset.theme, id), {signal});
+        option.style.setProperty("--preview-font", font);
+        option.append(element("span", "theme-swatch"), element("span", "theme-name", name), element("span", "theme-note", fontName));
+        option.addEventListener("click", () => apply(id), {signal});
         return option;
     }));
     // Feed the pointer position to the hover light on every button.
@@ -90,7 +75,7 @@ function setupAppearance(parentElement, signal) {
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") open(false);
     }, {signal});
-    apply(theme, buttons);
+    apply(theme);
 }
 const mountedReplays = new WeakMap();
 
