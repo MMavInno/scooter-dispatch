@@ -284,6 +284,7 @@ function create(host, data, districts, label, handlers, helpers) {
     const unit = Math.min(1, Math.max(.34, shortest / 2.4));
     const stationsOnly = values.filter(district => district.kind !== "junction");
     const dense = stationsOnly.length > 14;
+    if (dense) sun.shadow.mapSize.set(2048, 2048);  // big grids: lighter shadows keep the frame rate up
 
     const board = new THREE.Group();
     scene.add(board);
@@ -476,7 +477,7 @@ function create(host, data, districts, label, handlers, helpers) {
 
     // District beacons: a status ring on the plaza and a light column sized by stock.
     const ringGeometry = new THREE.TorusGeometry(.58 * unit, .035 * Math.max(unit, .6), 12, 72);
-    const columnGeometry = new THREE.CylinderGeometry(.09 * Math.max(unit, .6), .09 * Math.max(unit, .6), 1, 24, 1, true);
+    const columnGeometry = new THREE.CylinderGeometry(.05 * Math.max(unit, .6), .05 * Math.max(unit, .6), 1, 24, 1, true);
     columnGeometry.translate(0, .5, 0);
     const capGeometry = new THREE.SphereGeometry(.11 * Math.max(unit, .6), 24, 16);
     const labelLayer = element("div", "map-labels");
@@ -487,7 +488,7 @@ function create(host, data, districts, label, handlers, helpers) {
         const ring = new THREE.Mesh(ringGeometry, ringMaterial);
         ring.rotation.x = Math.PI / 2;
         ring.position.set(x, .05, z);
-        const columnMaterial = glow(STOCK.target, .4);
+        const columnMaterial = glow(STOCK.target, .25);
         const column = new THREE.Mesh(columnGeometry, columnMaterial);
         column.position.set(x, .04, z);
         const cap = new THREE.Mesh(capGeometry, new THREE.MeshBasicMaterial({color: STOCK.target}));
@@ -588,7 +589,7 @@ function create(host, data, districts, label, handlers, helpers) {
                         const x = ax + dx * t + nx * side * (roadHalf + .14);
                         const z = az + dz * t + nz * side * (roadHalf + .14);
                         if (free(x, z, .08, roadIndex)) {
-                            batch.add(pick(trees), x, z, (1.5 + random() * .6) * lot, random() * 6);
+                            batch.add(pick(trees), x, z, (1.1 + random() * .4) * lot, random() * 6);
                             claim(x, z, .08);
                         }
                         t += .26 * lot;
@@ -642,9 +643,25 @@ function create(host, data, districts, label, handlers, helpers) {
                         batch.add(name, jx, jz, .3 * lot, Math.round(random() * 4) * Math.PI / 2);
                         claim(jx, jz, .12);
                     }
-                } else if (random() < (zone.kind === "park" ? .85 : .45) && free(jx, jz, .07)) {
-                    batch.add(pick(trees), jx, jz, (1.4 + random() * .7) * lot, random() * 6);
-                    claim(jx, jz, .07);
+                } else if (zone.kind === "park" && zone.distance < 1.6 * Math.max(unit, .5)) {
+                    if (random() < (dense ? .35 : .6) && free(jx, jz, .07) && !nearPlaza(jx, jz, .3)) {
+                        batch.add(pick(trees), jx, jz, (1.1 + random() * .5) * lot, random() * 6);
+                        claim(jx, jz, .07);
+                    }
+                } else if (random() < .6) {
+                    // Inner lots: low buildings of the zone, turned to the nearest street.
+                    const nearest = roadLines.map(line => distanceToSegment(jx, jz, line)).sort((a, b) => a.distance - b.distance)[0];
+                    const name = zone.kind === "housing" ? pick(houses) : pick(midrise);
+                    const scale = (zone.kind === "housing" ? .38 : .44) * lot;
+                    const size = batch.size(name);
+                    const r = Math.max(size.x, size.z) * scale / 2 * .85;
+                    if (free(jx, jz, r)) {
+                        batch.add(name, jx, jz, scale, Math.round((nearest?.angle ?? 0) / (Math.PI / 2)) * Math.PI / 2);
+                        claim(jx, jz, r);
+                    } else if (random() < (dense ? .05 : .12) && free(jx, jz, .07) && !nearPlaza(jx, jz, .3)) {
+                        batch.add(pick(trees), jx, jz, (1 + random() * .4) * lot, random() * 6);
+                        claim(jx, jz, .07);
+                    }
                 }
             }
         }
@@ -673,7 +690,7 @@ function create(host, data, districts, label, handlers, helpers) {
                 side = -side;
             }
             for (let t = plazaR + .35; t < length - plazaR - .3; t += .4 * lot) {
-                if (random() > .22) continue;
+                if (random() > (dense ? .1 : .22)) continue;
                 const parkSide = random() < .5 ? -1 : 1;
                 const x = ax + dx * t + nx * parkSide * roadHalf * .66;
                 const z = az + dz * t + nz * parkSide * roadHalf * .66;
@@ -725,24 +742,29 @@ function create(host, data, districts, label, handlers, helpers) {
         scooterFleet.parked.count = 0;
         scooterFleet.riding = new THREE.InstancedMesh(scooterGeometry, scooterMaterial, 160);
         scooterFleet.riding.count = 0;
-        scooterFleet.rideGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(.03 * lot, 10, 8),
+        scooterFleet.rideGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(.035 * lot, 10, 8),
             new THREE.MeshBasicMaterial({color: new THREE.Color("#7fd4ff").multiplyScalar(2.6)}), 160);
         scooterFleet.rideGlow.count = 0;
         board.add(scooterFleet.parked, scooterFleet.riding, scooterFleet.rideGlow);
-        const scooterScale = .16 * lot;
+        const scooterScale = .22 * lot;
         scooterFleet.scale = scooterScale;
+        // Parking bays: neat rows of scooters side by side, filled from the middle rows outwards.
+        const rowGap = .085 * lot;
+        const columnGap = .29 * lot;
         for (const district of stationsOnly) {
             const [px, pz] = points[district.id];
             const slots = [];
-            for (let ring = 0; slots.length < 140 && ring < 8; ring += 1) {
-                const radius = .2 * unit + ring * scooterScale * 1.05;
-                if (radius > plazaR - .03) break;
-                const count = Math.floor(2 * Math.PI * radius / (.062 * lot));
-                for (let i = 0; i < count; i += 1) {
-                    const angle = (i + ring * .5) / count * Math.PI * 2;
-                    slots.push([px + Math.cos(angle) * radius, pz + Math.sin(angle) * radius, -angle]);
+            const reach = plazaR - .08 * lot;
+            for (let row = -12; row <= 12; row += 1) {
+                for (let column = -3; column <= 3; column += 1) {
+                    const x = column * columnGap;
+                    const z = row * rowGap;
+                    if (Math.hypot(Math.abs(x) + scooterScale / 2, z) > reach) continue;
+                    if (Math.abs(x) < .1 * unit && Math.abs(z) < .12 * unit) continue;  // the light column
+                    slots.push([px + x, pz + z, 0, Math.abs(row) + Math.abs(column) * .6]);
                 }
             }
+            slots.sort((a, b) => a[3] - b[3]);
             scooterFleet.slots[district.id] = slots;
         }
 
