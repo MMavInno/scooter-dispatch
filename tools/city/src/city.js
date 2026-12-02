@@ -30,6 +30,30 @@ const HOME = {wide: {radius: 17, polar: .78, azimuth: -.5}, compact: {radius: 18
 const cameraMemory = new Map();
 let modelsPromise;
 
+// Add ?perf to the page address to see the frame rate and the GPU work per frame.
+function perfMeter(host, renderer) {
+    renderer.info.autoReset = false;
+    const meter = document.createElement("p");
+    meter.className = "map-perf";
+    meter.style.cssText = "position:absolute;left:12px;top:12px;margin:0;padding:6px 10px;border-radius:6px;"
+        + "background:rgba(0,0,0,.65);color:#fff;font:12px/1.4 ui-monospace,monospace;pointer-events:none;z-index:5";
+    host.append(meter);
+    let frames = 0;
+    let since = performance.now();
+    // Running totals for automated checks: frames drawn and how many of them redrew the shadows.
+    const totals = globalThis.__cityPerf = {frames: 0, shadows: 0};
+    return (now, shadows) => {
+        frames += 1;
+        totals.frames += 1;
+        if (shadows) totals.shadows += 1;
+        if (now - since < 1000) return;
+        const {calls, triangles} = renderer.info.render;
+        meter.textContent = `${Math.round(frames * 1000 / (now - since))} fps · ${calls} draw calls · ${(triangles / 1000).toFixed(0)}k triangles`;
+        frames = 0;
+        since = now;
+    };
+}
+
 function supported() {
     try {
         const canvas = document.createElement("canvas");
@@ -240,6 +264,10 @@ function create(host, data, districts, label, handlers, helpers) {
     renderer.toneMappingExposure = .95;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Shadows only change when something that casts them moves, so the shadow pass is
+    // redrawn on demand instead of every frame. Orbiting the camera reuses the last one.
+    renderer.shadowMap.autoUpdate = false;
+    const redraw = {frame: true, shadows: true};
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(BACKDROP);
@@ -367,6 +395,7 @@ function create(host, data, districts, label, handlers, helpers) {
         const light = new THREE.Color(scene.background).getHSL({}).l > .5;
         contact.material.opacity = light ? .35 : 1;
         bloom.threshold = light ? 1.05 : .92;
+        redraw.frame = true;
     };
     window.addEventListener("scooter-theme", applyTheme);
     underGlow.rotation.x = -Math.PI / 2;
@@ -414,15 +443,19 @@ function create(host, data, districts, label, handlers, helpers) {
     const plazaGeometry = new THREE.CylinderGeometry(.62 * unit, .62 * unit, .03, 48);
     const plazaMaterial = new THREE.MeshStandardMaterial({color: 0xcfd1cc, roughness: .85});
     const junctionGeometry = new THREE.CircleGeometry(.46 * unit, 40);
-    for (const point of Object.values(points)) {
-        const plaza = new THREE.Mesh(plazaGeometry, plazaMaterial);
-        plaza.position.set(point[0], .016, point[1]);
-        plaza.receiveShadow = true;
-        const junction = new THREE.Mesh(junctionGeometry, asphalt);
-        junction.rotation.x = -Math.PI / 2;
-        junction.position.set(point[0], .033, point[1]);
-        junction.receiveShadow = true;
-        board.add(plaza, junction);
+    // One instanced mesh each for all plazas and all junction discs: two draw calls instead of two per district.
+    const corners = Object.values(points);
+    const plazas = new THREE.InstancedMesh(plazaGeometry, plazaMaterial, corners.length);
+    const junctions = new THREE.InstancedMesh(junctionGeometry, asphalt, corners.length);
+    const flat = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+    corners.forEach((point, i) => {
+        plazas.setMatrixAt(i, new THREE.Matrix4().makeTranslation(point[0], .016, point[1]));
+        junctions.setMatrixAt(i, new THREE.Matrix4().makeTranslation(point[0], .033, point[1]).multiply(flat));
+    });
+    for (const mesh of [plazas, junctions]) {
+        mesh.receiveShadow = true;
+        mesh.computeBoundingSphere();
+        board.add(mesh);
     }
 
     // Dynamic road layers.
@@ -1014,6 +1047,7 @@ function create(host, data, districts, label, handlers, helpers) {
             }
         }
         ready = true;
+        redraw.frame = redraw.shadows = true;
         host.classList.add("is-ready");
     }).catch(error => {
         console.error(error);
@@ -1127,6 +1161,7 @@ function create(host, data, districts, label, handlers, helpers) {
         backdrop.material.uniforms.uResolution.value.set(width * pixelRatio, height * pixelRatio);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
+        redraw.frame = true;
     };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(host);
@@ -1155,6 +1190,7 @@ function create(host, data, districts, label, handlers, helpers) {
     function applyState(now) {
         const {frame, plan, trucks, fleet, minute, selectedDistrict = null, blocked, selectedTruck = null, demo = null} = current;
         const pulse = .5 + .5 * Math.sin(now / 240);
+        let moving = false;
         if (blocked !== last.blocked) {
             for (const closure of closures) {
                 const closed = blocked.has(closure.key);
@@ -1229,6 +1265,7 @@ function create(host, data, districts, label, handlers, helpers) {
         }
         for (const mark of districtMarks) {
             const height = mark.column.scale.y + (mark.height - mark.column.scale.y) * .14;
+            if (Math.abs(mark.height - height) > 1e-3) moving = true;
             mark.column.scale.y = height;
             mark.cap.position.set(mark.x, .04 + height, mark.z);
             const selected = mark.district.id === selectedDistrict;
@@ -1267,6 +1304,7 @@ function create(host, data, districts, label, handlers, helpers) {
             mark.placed = true;
             let delta = mark.heading - mark.group.rotation.y;
             delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+            if (mark.group.position.distanceToSquared(goal) > 1e-7 || Math.abs(delta) > 1e-3) moving = true;
             mark.group.rotation.y += delta * .25;
             mark.halo.material.opacity = (mark.tag.classList.contains("is-muted") ? .1 : .3) + .2 * pulse;
             const truck = data.trucks[index];
@@ -1276,6 +1314,7 @@ function create(host, data, districts, label, handlers, helpers) {
             mark.tag.style.setProperty("--cargo", String(Math.min(1, state.cargo / (truck.capacity || 10))));
         });
         showScooters(frame, minute, current.rides || []);
+        return moving;
     }
 
     const placement = new THREE.Matrix4();
@@ -1339,9 +1378,24 @@ function create(host, data, districts, label, handlers, helpers) {
         fleet.riding.instanceMatrix.needsUpdate = fleet.rideGlow.instanceMatrix.needsUpdate = true;
     }
 
+    // Frames are drawn only when they can differ from the last one: up to 60 a second while the
+    // camera, the clock or a van moves, and 30 while only the small loops play (route dashes,
+    // the glow under the vans, the backdrop). On a 144 Hz screen this alone saves most of the work.
+    let lastDraw = -Infinity;
+    let lastState = null;
+    let settling = true;
+    const lastView = {radius: NaN, polar: NaN, azimuth: NaN};
+    const perf = /[?&]perf\b/.test(location.search) ? perfMeter(host, renderer) : null;
+
     function frameLoop(now) {
         loop = requestAnimationFrame(frameLoop);
         if (!visible || document.hidden || !current || !width || globalThis.__scooterIntroActive) return;
+        const spinning = Math.abs(spin.azimuth) > 1e-5 || Math.abs(spin.polar) > 1e-5;
+        const active = intro || pointers.size || spinning || (autoOrbit && !reducedMotion) || settling
+            || redraw.frame || current !== lastState
+            || view.radius !== lastView.radius || view.polar !== lastView.polar || view.azimuth !== lastView.azimuth;
+        if (now - lastDraw < (active ? 15 : 32)) return;
+        lastDraw = now;
         if (intro) {
             const t = Math.min(1, Math.max(0, (now - intro.start) / 2200));
             const e = ease(t);
@@ -1357,6 +1411,7 @@ function create(host, data, districts, label, handlers, helpers) {
             }
         }
         cameraMemory.set(memoryKey, {...view});
+        Object.assign(lastView, view);
         target.set(centre.x, 0, centre.z + .3);
         camera.position.set(
             target.x + view.radius * Math.sin(view.polar) * Math.sin(view.azimuth),
@@ -1384,8 +1439,16 @@ function create(host, data, districts, label, handlers, helpers) {
         if (!reducedMotion) backdrop.material.uniforms.uTime.value = now / 1000;
         laneTexture.offset.x = 0;
 
-        applyState(now);
+        // A new moment moves vans, scooters and the sun; vans and columns also glide for a few frames after it.
+        if (current !== lastState) redraw.shadows = true;
+        lastState = current;
+        settling = applyState(now);
+        if (settling) redraw.shadows = true;
+        renderer.shadowMap.needsUpdate = redraw.shadows;
+        if (perf) renderer.info.reset();
         composer.render();
+        perf?.(now, redraw.shadows);
+        redraw.frame = redraw.shadows = false;
         for (const mark of districtMarks) placeLabel(mark.tag, mark.x, .2 + Math.max(mark.column.scale.y + .3, 1.15), mark.z);
         for (const mark of truckMarks) placeLabel(mark.tag, mark.group.position.x, .55, mark.group.position.z, 2e4);
     }
