@@ -1,0 +1,21 @@
+{
+  "name": "Two depots before 10 AM",
+  "start_minute": 594,
+  "duration": 6,
+  "planning_interval": 6,
+  "truck_speed": 30,
+  "service_minutes": 1,
+  "seed": 26,
+  "districts": [
+    {"id": "a", "name": "Depot A", "kind": "depot", "x": 0, "y": 0, "scooters": 48, "reserve": 0},
+    {"id": "b", "name": "Depot B", "kind": "depot", "x": 0.5, "y": 1.5, "scooters": 48, "reserve": 0},
+    {"id": "x", "name": "Station X", "kind": "transit", "x": 0.5, "y": 0, "scooters": 42, "reserve": 0},
+    {"id": "y", "name": "Station Y", "kind": "transit", "x": -1.5, "y": 0, "scooters": 42, "reserve": 0}
+  ],
+  "roads": [["a", "x"], ["x", "b"], ["a", "y"]],
+  "trucks": [
+    {"id": "1", "location": "a", "capacity": 10},
+    {"id": "2", "location": "b", "capacity": 10}
+  ],
+  "targets": {"a": 40, "b": 40, "x": 50, "y": 50}
+}
