@@ -86,6 +86,8 @@ Select **Replay 07:06 closure** in either version to follow a recorded detour
 in the Hard benchmark. The map highlights the closed road, shows the original
 and revised routes, and displays their delivery ETAs.
 
+![The 07:06 closure replay: the closed road is striped red, Van 2 follows its detour, and the panel shows the original ETA 07:32, the detour ETA 07:46 and a 14-minute delay](docs/images/closure-replay.jpg)
+
 ### 3. Compare the planners
 
 Open **Compare planners**. Both planners use the same starting stock, vans,
