@@ -4,11 +4,14 @@ import math
 import random
 from dataclasses import dataclass, replace
 from itertools import combinations
+from typing import Literal
 
 from scenario import Road, RoadPath, Scenario, Truck
 
 
 SEARCH_STEPS = 160
+Action = Literal["pickup", "delivery"]
+Strategy = Literal["greedy", "annealing"]
 
 
 @dataclass(frozen=True)
@@ -21,7 +24,7 @@ class Transfer:
 @dataclass(frozen=True)
 class Order:
     district: str
-    action: str
+    action: Action
     quantity: int
 
 
@@ -170,9 +173,24 @@ def schedule_transfers(
     return tuple(stops), (deferred, round(distance, 6), max(ready_at.values(), default=start) - start)
 
 
+def _mutate_order(order: list[int], random_source: random.Random) -> list[int]:
+    candidate = order.copy()
+    move = random_source.randrange(3)
+    if move == 0 or len(candidate) < 3:
+        left, right = random_source.sample(range(len(candidate)), 2)
+        candidate[left], candidate[right] = candidate[right], candidate[left]
+    elif move == 1:
+        src, dst = random_source.sample(range(len(candidate)), 2)
+        candidate.insert(dst, candidate.pop(src))
+    else:
+        left, right = sorted(random_source.sample(range(len(candidate)), 2))
+        candidate[left : right + 1] = reversed(candidate[left : right + 1])
+    return candidate
+
+
 def build_plan(
     scenario: Scenario, inventory: dict[str, int], trucks: tuple[Truck, ...],
-    minute: int, end: int, targets: dict[str, int], strategy: str, seed: int,
+    minute: int, end: int, targets: dict[str, int], strategy: Strategy, seed: int,
     blocked: frozenset[Road],
 ) -> Plan:
     """Anneal the greedy schedule and try new depot assignments for missed loads."""
@@ -191,11 +209,10 @@ def build_plan(
     random_source = random.Random(seed)
     temperature = 6.0
     for _ in range(SEARCH_STEPS):
-        candidate_order = order.copy()
+        candidate_order = order
         candidate_preferences = preferences.copy()
         if len(order) > 1 and random_source.random() < 0.65:
-            left, right = random_source.sample(range(len(order)), 2)
-            candidate_order[left], candidate_order[right] = candidate_order[right], candidate_order[left]
+            candidate_order = _mutate_order(order, random_source)
         else:
             job = random_source.choice(order)
             candidate_preferences[job] = random_source.choice(trucks).id

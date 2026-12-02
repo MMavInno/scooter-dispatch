@@ -8,14 +8,14 @@
     },
     "annealing": {
       "complete": 4,
-      "mean_makespan_minutes": 212.06,
-      "mean_distance_km": 174.88
+      "mean_makespan_minutes": 207.77,
+      "mean_distance_km": 173.69
     },
     "shared_greedy": {
       "complete": 4,
       "mean_makespan_minutes": 217.47,
       "mean_distance_km": 182.73
     },
-    "mean_runtime_s": 0.39
+    "mean_runtime_s": 0.76
   }
 }
