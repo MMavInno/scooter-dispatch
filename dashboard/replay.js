@@ -24,7 +24,24 @@ function setupButtonLight(parentElement, signal) {
     }, {signal, passive: true});
 }
 const mountedReplays = new WeakMap();
-// Start menu: the shared benchmark on one side, our benchmarks on the other.
+// Start menu: choose the source (shared or ours), then a group, then a case.
+const SOURCES = [["shared", "Shared benchmark"], ["ours", "Our benchmarks"]];
+const launcherState = {source: null, sections: {}};
+
+function suiteLine(suite) {
+    if (!suite) return "";
+    const groups = Object.values(suite);
+    const total = groups.reduce((sum, entry) => sum + entry.cases, 0);
+    const solved = groups.reduce((sum, entry) => sum + (entry.annealing?.complete ?? 0), 0);
+    const weighted = key => {
+        const rows = groups.filter(entry => entry[key]?.mean_distance_km != null);
+        const count = rows.reduce((sum, entry) => sum + entry[key].complete, 0);
+        return rows.reduce((sum, entry) => sum + entry[key].mean_distance_km * entry[key].complete, 0) / Math.max(1, count);
+    };
+    const saving = Math.round((1 - weighted("annealing") / weighted("shared_greedy")) * 100);
+    return solved + " / " + total + " solved by our planner · " + saving + "% fewer km than their greedy";
+}
+
 function setupLauncher(parentElement, data, setTriggerValue, signal) {
     const launcher = parentElement.querySelector("#launcher");
     const root = parentElement.querySelector(".dashboard");
@@ -40,59 +57,68 @@ function setupLauncher(parentElement, data, setTriggerValue, signal) {
     if (!hasCatalog) return;
     menuButton.addEventListener("click", () => setTriggerValue("open_menu", Date.now()), {signal});
     if (!open) return;
+
+    const current = data.catalog.find(item => item.id === data.selected);
+    launcherState.source ??= "shared";  // open on the graded set first
+    if (current) launcherState.sections[current.group] ??= current.section;
     const pick = id => {
         launcher.classList.add("is-leaving");
         root.classList.add("is-entering");
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        setTimeout(() => setTriggerValue("scenario_pick", id), reduced ? 0 : 420);
+        setTimeout(() => setTriggerValue("scenario_pick", id), reduced ? 0 : 320);
     };
-    for (const group of ["shared", "ours"]) {
-        const items = data.catalog.filter(item => item.group === group);
-        const sections = [...new Set(items.map(item => item.section))];
-        parentElement.querySelector("#" + group + "-list").replaceChildren(...sections.map(section => {
-            const block = element("div", "side-section");
-            block.append(element("h4", "", section));
-            const list = element("div", "side-items" + (group === "shared" && section !== "Control" ? " is-chips" : ""));
-            for (const item of items.filter(entry => entry.section === section)) {
-                const button = element("button", "case-button");
-                button.type = "button";
-                button.title = item.summary;
-                if (item.id === data.selected) button.setAttribute("aria-current", "true");
-                button.append(element("span", "case-label", item.label));
-                if (!list.classList.contains("is-chips")) button.append(element("span", "case-summary", item.summary));
-                button.addEventListener("click", () => pick(item.id), {signal});
-                list.append(button);
-            }
-            block.append(list);
-            return block;
+    const sourceBar = parentElement.querySelector("#launcher-source");
+    const tabs = parentElement.querySelector("#launcher-tabs");
+    const list = parentElement.querySelector("#launcher-list");
+    const summary = parentElement.querySelector("#launcher-summary");
+
+    function draw() {
+        const source = launcherState.source;
+        sourceBar.replaceChildren(...SOURCES.map(([id, label]) => {
+            const button = element("button", "", label);
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(id === source));
+            button.addEventListener("click", () => {
+                launcherState.source = id;
+                draw();
+            }, {signal});
+            return button;
         }));
-        const suite = data.suites?.[group];
-        const stats = parentElement.querySelector("#" + group + "-stats");
-        if (!suite) {
-            stats.replaceChildren();
-            continue;
-        }
-        const groups = Object.values(suite);
-        const total = groups.reduce((sum, entry) => sum + entry.cases, 0);
-        const done = key => groups.reduce((sum, entry) => sum + (entry[key]?.complete ?? 0), 0);
-        const km = key => {
-            const rows = groups.filter(entry => entry[key]?.mean_distance_km != null);
-            return rows.reduce((sum, entry) => sum + entry[key].mean_distance_km * entry[key].complete, 0) /
-                Math.max(1, rows.reduce((sum, entry) => sum + entry[key].complete, 0));
-        };
-        const ours = km("annealing");
-        const theirs = km("shared_greedy");
-        const cells = [
-            [done("annealing") + " / " + total, "solved by our planner"],
-            [done("shared_greedy") + " / " + total, "solved by their greedy"],
-            [(theirs ? Math.round((1 - ours / theirs) * 100) : 0) + "%", "fewer km than their greedy"],
-        ];
-        stats.replaceChildren(...cells.map(([value, label]) => {
-            const cell = element("div");
-            cell.append(element("dd", "", value), element("dt", "", label));
-            return cell;
+        const active = sourceBar.querySelector('[aria-pressed="true"]');
+        requestAnimationFrame(() => {
+            sourceBar.style.setProperty("--pill-x", active.offsetLeft + "px");
+            sourceBar.style.setProperty("--pill-w", active.offsetWidth + "px");
+            sourceBar.classList.add("has-pill");
+        });
+        summary.textContent = suiteLine(data.suites?.[source]);
+        const items = data.catalog.filter(item => item.group === source);
+        const sections = [...new Set(items.map(item => item.section))];
+        if (!sections.includes(launcherState.sections[source])) launcherState.sections[source] = sections[0];
+        const section = launcherState.sections[source];
+        tabs.replaceChildren(...sections.map(name => {
+            const tab = element("button", "launcher-tab", name);
+            tab.type = "button";
+            tab.setAttribute("role", "tab");
+            tab.setAttribute("aria-selected", String(name === section));
+            tab.addEventListener("click", () => {
+                launcherState.sections[source] = name;
+                draw();
+            }, {signal});
+            return tab;
+        }));
+        list.replaceChildren(...items.filter(item => item.section === section).map(item => {
+            const row = element("li");
+            const button = element("button", "launcher-row");
+            button.type = "button";
+            button.title = item.summary;
+            if (item.id === data.selected) button.setAttribute("aria-current", "true");
+            button.append(element("span", "row-label", item.label), element("span", "row-meta", item.meta || ""));
+            button.addEventListener("click", () => pick(item.id), {signal});
+            row.append(button);
+            return row;
         }));
     }
+    draw();
 }
 
 function element(tag, className, value) {

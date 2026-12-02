@@ -1,28 +1,14 @@
 <main class="dashboard" data-theme="apple" data-buttons="mono">
     <section class="launcher" id="launcher" aria-labelledby="launcher-title" hidden>
-        <div class="launcher-sky" aria-hidden="true"><i></i><i></i></div>
-        <header class="launcher-head">
-            <svg class="launcher-icon" viewBox="0 0 100 100" aria-hidden="true"> <defs> <linearGradient id="launcher-icon-fill" x1="0" y1="0" x2="0" y2="1"> <stop offset="0" stop-color="#16171a"/> <stop offset="1" stop-color="#050506"/> </linearGradient> </defs> <rect width="100" height="100" rx="22.5" fill="url(#launcher-icon-fill)"/> <g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"> <path d="M56.2 29.9H72.5"/> <path d="M64.4 29.9L72.4 70.1"/> <path d="M21.2 66.3A9.4 9.4 0 0 1 36.4 68.8"/> <path d="M37.2 69.7H59.6C61.4 69.7 62.4 68.6 63.2 66.9L64.7 63.7C66 61.1 67.4 60 69.3 59.5"/> <circle cx="27.9" cy="71.6" r="5.2"/> <circle cx="72.3" cy="70.5" r="5.4"/> </g> <circle cx="64.5" cy="23.6" r="2.6" fill="#0a84ff"/> </svg>
-            <div>
-                <p class="launcher-kicker">Scooter Dispatch · Introduction to AI hackathon</p>
+        <div class="launcher-panel">
+            <header class="launcher-head">
+                <svg class="launcher-icon" viewBox="0 0 100 100" aria-hidden="true"> <defs> <linearGradient id="launcher-icon-fill" x1="0" y1="0" x2="0" y2="1"> <stop offset="0" stop-color="#16171a"/> <stop offset="1" stop-color="#050506"/> </linearGradient> </defs> <rect width="100" height="100" rx="22.5" fill="url(#launcher-icon-fill)"/> <g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"> <path d="M56.2 29.9H72.5"/> <path d="M64.4 29.9L72.4 70.1"/> <path d="M21.2 66.3A9.4 9.4 0 0 1 36.4 68.8"/> <path d="M37.2 69.7H59.6C61.4 69.7 62.4 68.6 63.2 66.9L64.7 63.7C66 61.1 67.4 60 69.3 59.5"/> <circle cx="27.9" cy="71.6" r="5.2"/> <circle cx="72.3" cy="70.5" r="5.4"/> </g> <circle cx="64.5" cy="23.6" r="2.6" fill="#0a84ff"/> </svg>
                 <h2 id="launcher-title">Choose a benchmark</h2>
-            </div>
-        </header>
-        <div class="launcher-sides">
-            <section class="launcher-side" data-group="shared" aria-labelledby="side-shared">
-                <p class="side-kicker">Graded on</p>
-                <h3 id="side-shared">Shared benchmark</h3>
-                <p class="side-text">The cases every team is graded on, from the benchmark team: 1,000 weekday runs on 8, 24 and 64-node cities. Our routes are replayed by their own evaluator.</p>
-                <dl class="side-stats" id="shared-stats"></dl>
-                <div class="side-list" id="shared-list"></div>
-            </section>
-            <section class="launcher-side" data-group="ours" aria-labelledby="side-ours">
-                <p class="side-kicker">Built by our team</p>
-                <h3 id="side-ours">Our benchmarks</h3>
-                <p class="side-text">Harder cases in the same format and checked by the same evaluator: tight deadlines, a bridge closing, one-way rush hour and two vans for a whole night. Plus our full-day city with rental demand.</p>
-                <dl class="side-stats" id="ours-stats"></dl>
-                <div class="side-list" id="ours-list"></div>
-            </section>
+            </header>
+            <nav class="launcher-source view-switch" id="launcher-source" aria-label="Benchmark source"></nav>
+            <p class="launcher-summary" id="launcher-summary"></p>
+            <div class="launcher-tabs" id="launcher-tabs" role="tablist" aria-label="Benchmark group"></div>
+            <ul class="launcher-list" id="launcher-list"></ul>
         </div>
     </section>
     <header class="page-header">

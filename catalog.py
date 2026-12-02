@@ -13,10 +13,11 @@ RESULTS = Path(__file__).resolve().parent / "benchmarks" / "results"
 DIFFICULTIES = {"easy": "Easy", "medium": "Medium", "hard": "Hard", "edge": "Control"}
 PERIOD_NAMES = {"morning": "Morning", "daytime": "Daytime", "evening": "Evening", "night": "Night"}
 CLASSIC = (
-    ("workday", "Workday", "A full working day: 944 rental requests, four periods and next-morning preparation."),
-    ("easy", "Easy", "One van trip: ten scooters to move on open roads."),
-    ("medium", "Medium", "Forty scooters to move with traffic on two roads."),
-    ("hard", "Hard", "Sixty scooters to move, traffic and the 07:06 road closure."),
+    ("workday", "Workday", "A full working day: 944 rental requests, four periods and next-morning preparation.",
+     "24 h · 944 rentals"),
+    ("easy", "Easy", "One van trip: ten scooters to move on open roads.", "10 to move"),
+    ("medium", "Medium", "Forty scooters to move with traffic on two roads.", "40 to move · traffic"),
+    ("hard", "Hard", "Sixty scooters to move, traffic and the 07:06 road closure.", "60 to move · 1 closure"),
 )
 
 
@@ -27,11 +28,19 @@ class Entry:
     section: str      # heading inside the group
     label: str
     summary: str
+    meta: str         # one short line for the menu row
     path: Path
     shared_format: bool
 
     def describe(self) -> dict:
-        return {"id": self.id, "group": self.group, "section": self.section, "label": self.label, "summary": self.summary}
+        return {"id": self.id, "group": self.group, "section": self.section, "label": self.label,
+                "summary": self.summary, "meta": self.meta}
+
+
+def case_meta(case: dict) -> str:
+    moved = sum(max(0, station["target"] - station["available"]) for station in case["stations"])
+    closures = len(case["events"])
+    return f"{len(case['nodes'])} nodes · {len(case['trucks'])} vans · {moved} to move · {closures} closed"
 
 
 def case_summary(case: dict) -> str:
@@ -52,15 +61,16 @@ def entries() -> tuple[Entry, ...]:
         if difficulty == "edge":
             label = case["id"].removeprefix("edge_").replace("_", " ").capitalize()
         else:
-            label = f"{PERIOD_NAMES[case['period']]} · seed {case['seed']}"
+            label = PERIOD_NAMES[case["period"]]
         order = (list(DIFFICULTIES).index(difficulty), list(PERIOD_NAMES).index(case["period"]), case["id"])
-        shared.append((order, Entry(case["id"], "shared", DIFFICULTIES[difficulty], label, case_summary(case), path, True)))
+        shared.append((order, Entry(case["id"], "shared", DIFFICULTIES[difficulty], label, case_summary(case),
+                                    case_meta(case), path, True)))
     found += [entry for _, entry in sorted(shared)]
     for path in sorted(OURS.glob("*.json")):
         case = json.loads(path.read_text(encoding="utf-8"))
-        found.append(Entry(case["id"], "ours", "Stress tests", case["title"], case["summary"], path, True))
-    for name, label, summary in CLASSIC:
-        found.append(Entry(f"classic-{name}", "ours", "Classic city", label, summary, DATA / f"{name}.json", False))
+        found.append(Entry(case["id"], "ours", "Stress", case["title"], case["summary"], case_meta(case), path, True))
+    for name, label, summary, meta in CLASSIC:
+        found.append(Entry(f"classic-{name}", "ours", "Classic", label, summary, meta, DATA / f"{name}.json", False))
     return tuple(found)
 
 
