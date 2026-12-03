@@ -8,7 +8,7 @@ benchmark route is checked by the shared benchmark's own evaluator.
 
 <br clear="left">
 
-**[Try the offline replay](#try-the-offline-replay)** · [Run locally](#local-setup) · [Benchmark results](#measured-benchmark-results) · [Team MMMDS](#team-mmmds)
+**[Open live demo](https://mmavinno.github.io/scooter-dispatch/)** · [Try the offline replay](#try-the-offline-replay) · [Run locally](#local-setup) · [Benchmark results](#measured-benchmark-results) · [Team MMMDS](#team-mmmds)
 
 ![The workday city in the morning: vans on their routes, scooters parked at each district and the dispatch rail on the right](docs/images/dispatch-day.jpg)
 
